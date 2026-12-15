@@ -44,7 +44,7 @@ class Credential:
                      f"{self.protocol}:{self.src_ip}->{self.dst_ip}:{user}",
                      f"Credenciales {self.protocol} en texto plano: usuario '{user}', "
                      f"contraseña {self.password_masked} ({self.src_ip} → {self.dst_ip}:{self.dport})",
-                     src_ip=self.src_ip)
+                     src_ip=self.src_ip, dst_ip=self.dst_ip)
 
 
 class CredentialDetector:

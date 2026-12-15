@@ -15,7 +15,9 @@ class Alert:
     severity: str
     subject: str       # what the alert is about (IP or MAC); used to de-duplicate
     detail: str
-    src_ip: str | None = None  # source IP of the packet that raised the alert
+    src_ip: str | None = None   # source IP of the packet that raised the alert
+    dst_ip: str | None = None   # destination / victim of that packet
+    src_mac: str | None = None  # source MAC (for ARP attacks the MAC identifies the attacker)
     id: int | None = None  # set once stored; later changes to `detail` update that row
 
 

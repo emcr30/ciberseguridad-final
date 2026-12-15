@@ -15,6 +15,7 @@ from flask import Flask, Response, jsonify, request, send_file
 from werkzeug.utils import secure_filename
 
 from netwatch import config
+from netwatch.analyzers.ip_mac import vendor
 from netwatch.capture import sources
 from netwatch.db.repository import MAX_PACKETS, Repository
 from netwatch.legal import WARNING
@@ -24,10 +25,19 @@ LOCAL_HOSTS = {"127.0.0.1", "localhost"}
 PCAP_EXTENSIONS = {".pcap", ".pcapng", ".cap"}
 MAX_UPLOAD_MB = 100
 CSV_FORMULA_CHARS = ("=", "+", "-", "@", "\t", "\r")
-# Only local files: Chart.js is served from static/, no CDN, no inline scripts.
+# The panel loads Tailwind and Chart.js from a CDN, pinned by version and SRI hash in index.html.
+# Only those two exact files are allowed; there are no inline scripts. Tailwind's browser build
+# writes its CSS into a <style> element, so styles need 'unsafe-inline' (scripts do not).
+# If the CDN is unreachable, app.js falls back to the local copy of Chart.js in static/.
+CDN_SCRIPTS = (
+    "https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.3.5/dist/index.global.js",
+    "https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js",
+)
 SECURITY_HEADERS = {
-    "Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
-                               "object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
+    "Content-Security-Policy": (
+        f"default-src 'self'; script-src 'self' {' '.join(CDN_SCRIPTS)}; "
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; "
+        "img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"),
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "no-referrer",
 }
@@ -83,6 +93,13 @@ def create_app(data_dir: Path = config.DATA_DIR) -> Flask:
 
     def settings() -> dict:
         return config.load_settings(settings_file)
+
+    def panel_port() -> int | None:
+        """Port this panel is served on, so a capture never records the panel's own API polling."""
+        try:
+            return int(request.environ.get("SERVER_PORT") or 0) or None
+        except ValueError:
+            return None
 
     def session_id_arg() -> int | None:
         return request.args.get("session", type=int) or repo.latest_session_id()
@@ -178,7 +195,7 @@ def create_app(data_dir: Path = config.DATA_DIR) -> Flask:
                 return _error("Ya hay una captura en curso.", 409)
             sid = repo.create_session("live", iface)
             pipeline = Pipeline(s["networks"], repo=repo, session_id=sid, gateway=s["gateway"],
-                                pcap_path=session_pcap(sessions_dir, sid))
+                                pcap_path=session_pcap(sessions_dir, sid), self_port=panel_port())
             source = sources.LiveSource(iface, pipeline.handle)
             try:
                 source.start()
@@ -241,7 +258,7 @@ def create_app(data_dir: Path = config.DATA_DIR) -> Flask:
 
     @app.get("/api/ip-mac")
     def ip_mac():
-        return with_session(lambda sid: jsonify(repo.ip_mac_table(sid)))
+        return with_session(lambda sid: jsonify([{**r, "vendor": vendor(r["mac"])} for r in repo.ip_mac_table(sid)]))
 
     @app.get("/api/alerts")
     def alerts():
@@ -279,7 +296,8 @@ def create_app(data_dir: Path = config.DATA_DIR) -> Flask:
                                 headers={"Content-Disposition": f"attachment; filename=alertas_{sid}.json"})
             if kind == "alerts.csv":
                 return _csv_response(_with_datetime(repo.alerts(sid)),
-                                     ["id", "fecha_hora", "ts", "type", "severity", "src_ip", "detail"],
+                                     ["id", "fecha_hora", "ts", "type", "severity", "src_ip", "src_mac", "dst_ip",
+                                      "detail"],
                                      f"alertas_{sid}.csv")
             if kind == "packets.csv":
                 rows = _with_datetime(list(reversed(repo.filter_packets(sid, limit=MAX_PACKETS))))

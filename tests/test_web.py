@@ -256,6 +256,34 @@ def test_old_database_gets_src_ip_column(tmp_path):
     conn.commit()
     conn.close()
     repo = Repository(db)
-    repo.add_alert(1, 2.0, "Y", "alta", "nueva", "192.168.56.9")
-    assert [(a["detail"], a["src_ip"]) for a in repo.alerts(1)] == [("vieja", None), ("nueva", "192.168.56.9")]
+    repo.add_alert(1, 2.0, "Y", "alta", "nueva", "192.168.56.9", "192.168.56.1", "02:00:00:00:00:66")
+    rows = [(a["detail"], a["src_ip"], a["dst_ip"], a["src_mac"]) for a in repo.alerts(1)]
+    assert rows == [("vieja", None, None, None), ("nueva", "192.168.56.9", "192.168.56.1", "02:00:00:00:00:66")]
     repo.close()
+
+
+# --- attacker / victim and OUI vendor (shown in the panel) ---
+
+def test_alerts_have_victim_and_attacker_mac(ready, samples):
+    upload(ready, samples / "arp_spoof.pcap")
+    arp = ready.get("/api/alerts").get_json()
+    assert {a["src_mac"] for a in arp} == {"02:00:00:00:00:66"}  # the attacker's MAC
+    gw = next(a for a in arp if a["type"] == "MITM" and "gateway" in a["detail"])
+    assert (gw["src_ip"], gw["dst_ip"]) == ("192.168.56.1", "192.168.56.20")  # gateway impersonated to the PC
+    upload(ready, samples / "port_scan.pcap")
+    scan = ready.get("/api/alerts").get_json()[0]
+    assert (scan["src_ip"], scan["dst_ip"], scan["src_mac"]) == ("192.168.56.66", "192.168.56.10", "02:00:00:00:00:66")
+    upload(ready, samples / "creds.pcap")
+    assert {(a["src_ip"], a["dst_ip"]) for a in ready.get("/api/alerts").get_json()} == {("192.168.56.20", "192.168.56.10")}
+    rows = list(csv.DictReader(io.StringIO(ready.get("/api/export/alerts.csv").data.decode())))
+    assert list(rows[0])[5:9] == ["src_ip", "src_mac", "dst_ip", "detail"]
+
+
+def test_ip_mac_includes_vendor(ready, samples):
+    from netwatch.analyzers.ip_mac import LOCAL_MAC, UNKNOWN_VENDOR, vendor
+    upload(ready, samples / "normal.pcap")
+    rows = ready.get("/api/ip-mac").get_json()
+    assert rows and all(r["vendor"] == LOCAL_MAC for r in rows)  # sample MACs are 02:..., locally administered
+    assert vendor("08:00:27:12:34:56") == "PCS Systemtechnik GmbH"  # VirtualBox OUI
+    assert vendor("0a:00:27:00:00:11") == LOCAL_MAC
+    assert vendor("no-es-mac") == UNKNOWN_VENDOR

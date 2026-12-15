@@ -1,6 +1,7 @@
 """Shared flow for live and .pcap: source -> normalize -> lab scope filter -> SQLite."""
 from __future__ import annotations
 
+import ipaddress
 from collections import Counter
 from pathlib import Path
 from typing import Callable
@@ -21,6 +22,7 @@ from netwatch.scope import in_scope
 DISCARD_IPV6 = "IPv6"
 DISCARD_OUT_OF_SCOPE = "IPv4 fuera de las redes de laboratorio"
 DISCARD_NO_IP = "sin IP (otros)"
+DISCARD_SELF = "tráfico del propio panel NetWatch"
 REDACTED = b"[NetWatch: contenido eliminado porque tenia credenciales]"
 
 
@@ -35,11 +37,20 @@ def redact(raw_pkt):
     return pkt
 
 
+def _is_loopback(ip: str | None) -> bool:
+    try:
+        return ip is not None and ipaddress.ip_address(ip).is_loopback
+    except ValueError:
+        return False
+
+
 class Pipeline:
     def __init__(self, networks: list[str], on_packet: Callable[[PacketInfo], None] | None = None,
                  repo: Repository | None = None, session_id: int | None = None, gateway: str | None = None,
-                 pcap_path: Path | None = None):
+                 pcap_path: Path | None = None, self_port: int | None = None):
         self.networks = networks
+        # Port of the NetWatch web panel: its own loopback traffic (browser polling the API) is not lab traffic.
+        self.self_port = self_port
         self.pcap_path = pcap_path
         self._pcap = None
         if pcap_path:
@@ -57,11 +68,18 @@ class Pipeline:
         self.discarded: Counter = Counter()
         self.protocols: Counter = Counter()
 
+    def _is_self_traffic(self, info: PacketInfo) -> bool:
+        if not self.self_port or self.self_port not in (info.sport, info.dport):
+            return False
+        return all(_is_loopback(ip) for ip in (info.src_ip, info.dst_ip))
+
     def _discard_reason(self, raw_pkt, info: PacketInfo) -> str | None:
         if raw_pkt.haslayer(IPv6):
             return DISCARD_IPV6
         if info.src_ip is None and info.dst_ip is None:
             return DISCARD_NO_IP
+        if self._is_self_traffic(info):
+            return DISCARD_SELF
         if not (in_scope(info.src_ip, self.networks) or in_scope(info.dst_ip, self.networks)):
             return DISCARD_OUT_OF_SCOPE
         return None
@@ -102,7 +120,7 @@ class Pipeline:
         self.alerts.append(alert)
         if self.repo:
             alert.id = self.repo.add_alert(self.session_id, alert.ts, alert.type, alert.severity, alert.detail,
-                                           alert.src_ip)
+                                           alert.src_ip, alert.dst_ip, alert.src_mac)
         else:
             alert.id = len(self.alerts)
 
@@ -120,7 +138,8 @@ class Pipeline:
         return {
             "total": self.total,
             "discarded": discarded,
-            "discarded_by_reason": {r: self.discarded[r] for r in (DISCARD_IPV6, DISCARD_OUT_OF_SCOPE, DISCARD_NO_IP)},
+            "discarded_by_reason": {r: self.discarded[r] for r in (DISCARD_IPV6, DISCARD_OUT_OF_SCOPE, DISCARD_NO_IP)}
+            | ({DISCARD_SELF: self.discarded[DISCARD_SELF]} if self.discarded[DISCARD_SELF] else {}),
             "analyzed": self.total - discarded,
             "protocols": dict(self.protocols.most_common()),
             "alerts": len(self.alerts),

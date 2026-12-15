@@ -56,7 +56,9 @@ CREATE TABLE IF NOT EXISTS alerts (
     type TEXT NOT NULL,
     severity TEXT NOT NULL,
     detail TEXT NOT NULL,
-    src_ip TEXT
+    src_ip TEXT,
+    dst_ip TEXT,
+    src_mac TEXT
 );
 CREATE TABLE IF NOT EXISTS credentials (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -70,6 +72,7 @@ CREATE TABLE IF NOT EXISTS credentials (
 """
 
 TABLES = ("sessions", "packets", "conversations", "ip_mac", "alerts", "credentials")
+ALERT_ADDED_COLUMNS = ("src_ip", "dst_ip", "src_mac")
 PACKET_COLUMNS = ("session_id", "ts", "protocol", "src_mac", "dst_mac", "src_ip", "dst_ip",
                   "sport", "dport", "length", "tcp_flags")
 
@@ -81,10 +84,12 @@ class Repository:
         self.conn = sqlite3.connect(str(path), check_same_thread=False)
         self.conn.row_factory = sqlite3.Row
         self.conn.executescript(SCHEMA)
-        # Databases created before alerts had src_ip get the column added (no data is lost).
-        if "src_ip" not in {r["name"] for r in self.conn.execute("PRAGMA table_info(alerts)")}:
-            self.conn.execute("ALTER TABLE alerts ADD COLUMN src_ip TEXT")
-            self.conn.commit()
+        # Databases created by older versions get the newer alert columns added (no data is lost).
+        existing = {r["name"] for r in self.conn.execute("PRAGMA table_info(alerts)")}
+        for column in ALERT_ADDED_COLUMNS:
+            if column not in existing:  # names come from the constant, not from user input
+                self.conn.execute(f"ALTER TABLE alerts ADD COLUMN {column} TEXT")
+        self.conn.commit()
         self.max_packets = max_packets
         self._lock = threading.Lock()
         self._buffer: list[tuple] = []
@@ -223,11 +228,12 @@ class Repository:
 
     # --- alerts (RF12) ---
     def add_alert(self, session_id: int, ts: float, type_: str, severity: str, detail: str,
-                  src_ip: str | None = None) -> int:
+                  src_ip: str | None = None, dst_ip: str | None = None, src_mac: str | None = None) -> int:
         with self._lock:
             cur = self.conn.execute(
-                "INSERT INTO alerts (session_id, ts, type, severity, detail, src_ip) VALUES (?, ?, ?, ?, ?, ?)",
-                (session_id, ts, type_, severity, detail, src_ip))
+                """INSERT INTO alerts (session_id, ts, type, severity, detail, src_ip, dst_ip, src_mac)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                (session_id, ts, type_, severity, detail, src_ip, dst_ip, src_mac))
             return cur.lastrowid
 
     def update_alert_detail(self, alert_id: int, detail: str) -> None:

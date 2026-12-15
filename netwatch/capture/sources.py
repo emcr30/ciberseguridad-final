@@ -11,15 +11,30 @@ from scapy.all import AsyncSniffer, PcapReader, conf
 
 from netwatch.scope import in_scope
 
-PRIVILEGES_HELP = "Se necesitan privilegios (Mac: sudo; Windows: Npcap + terminal de administrador)."
+PRIVILEGES_HELP = ("Se necesitan privilegios (Mac: sudo; Windows: instalar Npcap y, si se instaló "
+                   "solo para administradores, usar una terminal de administrador).")
+
+
+def _npcap_admin_only() -> bool:
+    """Npcap can be installed so that only administrators may capture."""
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Services\npcap\Parameters") as key:
+            return bool(winreg.QueryValueEx(key, "AdminOnly")[0])
+    except OSError:
+        return True  # setting unknown: assume the strict one
 
 
 def has_capture_privileges() -> bool:
     if os.name == "nt":
-        try:
-            return bool(ctypes.windll.shell32.IsUserAnAdmin())
-        except Exception:
+        # Windows needs Npcap; an administrator is only required if Npcap is "admin only".
+        if not conf.use_pcap:
             return False
+        try:
+            is_admin = bool(ctypes.windll.shell32.IsUserAnAdmin())
+        except Exception:
+            is_admin = False
+        return is_admin or not _npcap_admin_only()
     return os.geteuid() == 0
 
 
@@ -29,8 +44,17 @@ def list_interfaces(networks: list[str]) -> list[dict]:
 
 
 def file_source(path: Path) -> PcapReader:
-    """Open a .pcap file; iterate it to get raw Scapy packets. Raises if the file is not a capture."""
-    return PcapReader(str(path))
+    """Open a .pcap file; iterate it to get raw Scapy packets. Raises if the file is not a capture.
+
+    The file is opened here because Scapy leaves it open when it is not a valid capture,
+    and Windows then cannot delete it.
+    """
+    fdesc = open(path, "rb")
+    try:
+        return PcapReader(fdesc)
+    except Exception:
+        fdesc.close()
+        raise
 
 
 class LiveSource:

@@ -1,0 +1,32 @@
+sequenceDiagram
+  autonumber
+  actor U as Usuario
+  participant JS as Panel (app.js)
+  participant API as Flask (app.py)
+  participant AF as analyze_file()
+  participant PL as Pipeline
+  participant DET as Analizadores
+  participant DB as Repository / SQLite
+  U->>JS: Clic en «Cargar .PCAP» y elige el archivo
+  JS->>API: POST /api/upload (multipart)
+  API->>API: Validar extensión y subredes declaradas
+  API->>API: Guardar como data/uploads/<uuid>.pcap
+  API->>AF: analyze_file(ruta, redes, repo, gateway)
+  AF->>DB: create_session("file", nombre)
+  loop Por cada paquete del archivo
+    AF->>PL: handle(paquete)
+    PL->>DET: process(PacketInfo)
+    DET-->>PL: alertas / credenciales
+    PL->>DB: add_packet, update_conversation, update_ip_mac, add_alert
+  end
+  AF->>PL: finish()
+  PL->>DB: finish_session(total, descartados)
+  AF-->>API: resumen
+  API->>API: Borrar el archivo temporal
+  API-->>JS: 200 JSON {session_id, analyzed, alerts, ...}
+  JS-->>U: Mensaje «archivo analizado»
+  JS->>API: GET /api/status, /api/stats, /api/alerts, /api/ip-mac, ...
+  API->>DB: consultas con parámetros
+  DB-->>API: filas
+  API-->>JS: JSON
+  JS-->>U: Estado de la red, KPI, gráficos y tablas

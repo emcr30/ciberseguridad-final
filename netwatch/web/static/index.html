@@ -3,121 +3,524 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>NetWatch</title>
+  <meta name="color-scheme" content="dark">
+  <title>NetWatch · Analizador de tráfico y detector de ARP spoofing</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23D4A24C' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,500;7..72,600;7..72,700&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap">
   <link rel="stylesheet" href="/static/style.css">
+  <!-- Tailwind CSS y Chart.js desde CDN, fijados por versión y hash SRI. -->
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.3.5/dist/index.global.js"
+          integrity="sha384-t+qLIxS5zM/KF99/doWY+dxTsavdvgayaZt8A9ntLsUjEkiXzYl5M3Ij8zVFPL9j" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"
+          integrity="sha384-9nhczxUqK87bcKHh20fSQcTGD4qq5GhayNYSYWqwBkINBhOfQLg/P5HG5lF1urn4" crossorigin="anonymous" defer></script>
+  <script src="/static/app.js" defer></script>
+  <style type="text/tailwindcss">
+    @theme {
+      --font-sans: "Instrument Sans", ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+      --font-display: "Literata", Georgia, "Times New Roman", serif;
+      --font-mono: "JetBrains Mono", "Fira Code", ui-monospace, "Cascadia Mono", Consolas, monospace;
+      /* Pizarra azul noche, como la biblioteca de "¿Qué leo después?" */
+      --color-ink: #131A21;
+      --color-panel: #19222B;
+      --color-panel-2: #10161C;
+      --color-raised: #212C36;
+      --color-line: #25303A;
+      --color-line-strong: #33404C;
+      --color-line-top: #3E4C59;
+      --color-well-line: #33404C;
+      --color-field: #4A5866;
+      --color-fg: #F3EEE6;
+      --color-muted: #B9B4AA;
+      --color-subtle: #8F9091;
+      /* Acento dorado (escala completa: la usa también app.js) */
+      --color-theme-darker: #3A2B10;
+      --color-theme-dark: #6B4F1D;
+      --color-theme-dark-alt: #B8862F;
+      --color-theme-primary: #D4A24C;
+      --color-theme-secondary: #DDB063;
+      --color-theme-tertiary: #E6BF74;
+      --color-theme-light: #F4E2B8;
+      --breakpoint-3xl: 112rem;
+      --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
+    }
+    @layer components {
+      .wrap { @apply mx-auto w-full max-w-[1440px] px-5 sm:px-8 lg:px-12; }
+      .card { @apply rounded-2xl border border-line bg-panel; }
+      .section-title { @apply font-display text-[1.75rem] leading-tight font-semibold tracking-[-0.015em] text-fg sm:text-[2rem]; }
+      .section-sub { @apply mt-1 text-[15px] text-subtle; }
+      .card-title { @apply font-display text-xl font-semibold tracking-[-0.01em] text-fg; }
+      .card-sub { @apply mt-0.5 text-sm text-subtle; }
+      .field-label { @apply mb-1.5 block text-[13px] font-medium text-muted; }
+      .field-head { @apply mb-1.5 flex items-center gap-1.5; }
+      .field-head > .field-label { @apply mb-0; }
+      .field { @apply h-11 w-full rounded-xl border border-well-line bg-panel-2/80 px-3.5 text-[15px] text-fg transition-[border-color,box-shadow] duration-150 placeholder:text-subtle hover:border-field focus:border-theme-primary focus:outline-none focus:ring-2 focus:ring-theme-primary/25 disabled:opacity-50 aria-invalid:border-red-400 aria-invalid:ring-2 aria-invalid:ring-red-400/30; }
+      .field-glass { @apply border-white/15 bg-[#0E1419]/70 backdrop-blur-md hover:border-white/30; }
+      .btn { @apply inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full px-5 text-[15px] font-medium whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-primary focus-visible:ring-offset-2 focus-visible:ring-offset-ink disabled:cursor-not-allowed disabled:opacity-45; }
+      .btn-go { @apply bg-theme-primary font-semibold text-[#1C1406] hover:bg-theme-tertiary; }
+      .btn-stop { @apply border border-white/20 bg-white/[0.03] text-fg hover:border-red-300/60 hover:text-red-200 disabled:border-white/10 disabled:bg-transparent disabled:text-subtle; }
+      .btn-secondary { @apply border border-white/20 bg-white/[0.03] text-fg hover:border-theme-primary/70 hover:text-theme-light; }
+      .btn-icon { @apply size-[18px] shrink-0; }
+      .navpill { @apply inline-flex h-10 items-center rounded-full border border-line-strong px-4 text-[15px] text-fg transition-colors hover:border-theme-primary/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-primary aria-[current=true]:border-theme-primary aria-[current=true]:bg-theme-primary aria-[current=true]:font-medium aria-[current=true]:text-[#1C1406]; }
+      .th { @apply sticky top-0 z-10 border-b border-line-strong bg-panel px-4 py-3 text-left text-[11px] font-semibold tracking-[0.08em] whitespace-nowrap text-subtle uppercase; }
+      .td { @apply px-4 py-3 align-middle whitespace-nowrap text-muted; }
+      .td-wrap { @apply min-w-[22rem] whitespace-normal leading-relaxed; }
+      .td-num { @apply text-right tabular-nums; }
+      .mono { @apply font-mono text-[13px]; }
+      .muted { @apply text-subtle; }
+      .sub { @apply block font-mono text-xs text-subtle; }
+      .plain { @apply text-fg; }
+      .technical { @apply mt-1.5 block font-mono text-xs leading-relaxed text-subtle; }
+      .table-wrap { @apply overflow-auto rounded-2xl border border-line bg-panel-2/40; }
+      .row-conflict { @apply bg-red-500/[0.08]; }
+      .badge { @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold tracking-wide whitespace-nowrap ring-1 ring-inset; }
+      .tone-cyan { @apply bg-theme-darker/60 text-theme-light ring-theme-primary/30; }
+      .tone-ok { @apply bg-theme-darker text-theme-light ring-theme-primary/45; }
+      .tone-amber { @apply bg-amber-500/10 text-amber-200 ring-amber-400/35; }
+      .tone-orange { @apply bg-orange-500/10 text-orange-200 ring-orange-400/35; }
+      .tone-red { @apply bg-red-500/10 text-red-200 ring-red-400/40; }
+      .tone-critical { @apply bg-red-600 text-white ring-red-300/60; }
+      .tone-slate { @apply bg-white/[0.05] text-muted ring-white/15; }
+      .proto { @apply inline-flex items-center gap-1.5 rounded-full bg-theme-darker/60 px-2.5 py-0.5 font-mono text-xs font-semibold text-theme-light ring-1 ring-inset ring-theme-primary/25; }
+      .dot { @apply inline-block size-2 shrink-0 rounded-full; }
+      .bar-track { @apply h-1.5 w-full min-w-24 overflow-hidden rounded-full bg-white/[0.07]; }
+      .bar-fill { @apply h-full rounded-full bg-theme-primary; }
+      .eye-btn { @apply relative inline-grid size-8 place-items-center rounded-full text-muted hover:bg-white/[0.07] hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-primary; }
+      .empty-cell { @apply px-4 py-14 text-center text-[15px] text-subtle; }
+      .tab { @apply inline-flex h-10 shrink-0 items-center gap-2 rounded-full border border-line-strong px-4 text-[15px] whitespace-nowrap text-fg hover:border-theme-primary/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-primary focus-visible:ring-offset-2 focus-visible:ring-offset-ink aria-selected:border-theme-primary aria-selected:bg-theme-primary aria-selected:font-medium aria-selected:text-[#1C1406]; }
+      .tab-count { @apply rounded-full bg-white/[0.08] px-2 py-0.5 text-xs font-semibold tabular-nums text-muted; }
+      .tab[aria-selected="true"] .tab-count { @apply bg-black/15 text-[#1C1406]; }
+      .tab-count-alert { @apply bg-red-500/25 text-red-100; }
+      .menu-label { @apply px-3 pt-2.5 pb-1 text-[11px] font-semibold tracking-[0.08em] text-subtle uppercase; }
+      .menu-item { @apply flex min-h-10 cursor-pointer items-center justify-between gap-3 rounded-lg px-3 text-[15px] text-fg hover:bg-white/[0.07] focus-visible:bg-white/[0.07] focus-visible:outline-none aria-disabled:pointer-events-none aria-disabled:opacity-40; }
+      .help-btn { @apply relative inline-grid size-5 shrink-0 cursor-help place-items-center rounded-full border border-white/25 text-[11px] font-bold text-muted normal-case after:absolute after:-inset-2 hover:border-theme-primary hover:text-theme-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-primary aria-expanded:border-theme-primary aria-expanded:bg-theme-darker aria-expanded:text-theme-primary; }
+      .stat { @apply relative flex flex-col gap-1 py-1; }
+      .stat-label { @apply text-[15px] font-medium text-muted; }
+      .kpi-value { @apply font-display text-[2.75rem] leading-none font-semibold tracking-[-0.02em] tabular-nums text-fg; }
+      .kpi-icon { @apply grid size-7 place-items-center rounded-full ring-1 ring-inset; }
+      .step { @apply inline-flex items-center gap-2 rounded-full border border-white/15 bg-black/30 py-1.5 pr-3.5 pl-1.5 text-sm text-neutral-100 backdrop-blur-sm; }
+      .step-mark { @apply grid size-6 shrink-0 place-items-center rounded-full border border-white/35 text-xs font-semibold text-white; }
+      .verdict-finding { @apply grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 border-t border-white/10 py-4 first:border-t-0 first:pt-0; }
+    }
+  </style>
 </head>
-<body>
-  <!-- RF15: advertencia siempre visible -->
-  <header id="banner" class="banner">
-    <p id="warning-text">ADVERTENCIA: capture tráfico únicamente en redes propias o autorizadas.</p>
-    <label id="accept-box"><input type="checkbox" id="accept-warning"> Acepto: solo capturaré en redes propias o autorizadas</label>
+<body class="min-h-screen bg-ink font-sans text-[15px] text-muted antialiased">
+
+  <a href="#contenido" class="skip-link">Saltar al contenido</a>
+
+  <!-- Aviso legal: siempre visible -->
+  <div id="banner" role="note" aria-label="Aviso de uso autorizado"
+       class="sticky top-0 z-50 border-b border-theme-dark/70 bg-[#21180A] text-[#F1E4C6]">
+    <div class="wrap flex flex-wrap items-center gap-x-5 gap-y-2 py-2.5 text-sm">
+      <svg class="size-[18px] shrink-0 text-theme-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M12 8v4"/><path d="M12 16h.01"/>
+      </svg>
+      <p class="min-w-[16rem] flex-1 leading-snug">
+        <strong class="font-semibold text-theme-light">AVISO DE USO AUTORIZADO:</strong>
+        El análisis y captura de tráfico de red mediante NetWatch debe realizarse exclusivamente en redes propias y entornos de laboratorio controlados.
+      </p>
+      <label class="inline-flex min-h-8 cursor-pointer items-center gap-2.5 font-medium text-theme-light select-none">
+        <input type="checkbox" id="accept-warning" class="size-[18px] accent-[#D4A24C]">
+        Acepto: solo capturaré en redes propias o autorizadas
+      </label>
+    </div>
+  </div>
+
+  <!-- Barra superior -->
+  <header class="topbar z-40 border-b border-line bg-ink/85 backdrop-blur-md lg:sticky lg:top-[var(--banner-h,0px)]">
+    <div class="wrap flex h-[4.25rem] items-center gap-4">
+      <a href="/" class="flex items-baseline gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-primary" aria-label="NetWatch, inicio">
+        <span class="font-display text-[1.6rem] font-semibold tracking-[-0.02em] text-fg">NetWatch</span>
+        <span class="hidden font-mono text-xs text-subtle sm:inline">v1.0 · Lab Edition</span>
+      </a>
+
+      <nav class="mx-auto hidden items-center gap-1.5 lg:flex" aria-label="Secciones">
+        <a href="#resumen" class="navpill" data-spy="resumen" aria-current="true">Resumen</a>
+        <a href="#trafico" class="navpill" data-spy="trafico">Tráfico</a>
+        <a href="#analisis" class="navpill" data-spy="analisis">Análisis</a>
+      </nav>
+
+      <div class="ml-auto flex items-center gap-2 lg:ml-0">
+        <div id="capture-state" role="status" aria-live="polite"
+             class="flex h-10 items-center gap-2.5 rounded-full border border-line-strong px-4 text-sm font-medium text-muted max-sm:hidden">
+          <span class="relative flex size-2.5">
+            <span id="status-ping" class="status-ping absolute hidden size-full rounded-full bg-theme-tertiary"></span>
+            <span id="status-dot" class="relative inline-flex size-2.5 rounded-full bg-neutral-500"></span>
+          </span>
+          <span id="capture-state-text" class="max-w-[22rem] truncate">En espera</span>
+        </div>
+        <div class="relative">
+          <button type="button" id="export-toggle" class="btn btn-secondary press h-10" aria-haspopup="menu" aria-expanded="false" aria-controls="export-menu">
+            Exportar
+            <svg class="btn-icon nudge-down size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+          <div id="export-menu" role="menu" aria-labelledby="export-toggle"
+               class="popover absolute right-0 z-50 mt-2 hidden w-72 rounded-2xl border border-line-strong bg-raised p-1.5 shadow-[0_20px_50px_-12px_rgba(0,0,0,0.7)]">
+            <p class="menu-label">Exportar captura</p>
+            <a role="menuitem" class="menu-item" data-export="session.pcap">Captura completa <span class="mono muted">.PCAP</span></a>
+            <a role="menuitem" class="menu-item" data-export="packets.csv">Paquetes <span class="mono muted">.CSV</span></a>
+            <p class="menu-label">Exportar alertas</p>
+            <a role="menuitem" class="menu-item" data-export="alerts.json">Registro de alertas <span class="mono muted">.JSON</span></a>
+            <a role="menuitem" class="menu-item" data-export="alerts.csv">Registro de alertas <span class="mono muted">.CSV</span></a>
+          </div>
+        </div>
+      </div>
+    </div>
   </header>
 
-  <main>
-    <h1>NetWatch <small>Analizador de tráfico y detector de ARP spoofing</small></h1>
-    <p id="message" class="message" role="status"></p>
+  <main id="contenido" tabindex="-1">
 
-    <section class="grid two">
-      <div class="card">
-        <h2>Redes de laboratorio</h2>
-        <p class="hint">Solo se analizan los paquetes de estas redes (una por línea, formato CIDR).</p>
-        <textarea id="networks" rows="3" placeholder="192.168.56.0/24"></textarea>
-        <label>Gateway <input id="gateway" placeholder="192.168.56.1"></label>
-        <button id="save-settings">Guardar configuración</button>
-      </div>
+    <!-- Portada: bienvenida y control, a todo el ancho -->
+    <section class="hero relative isolate overflow-hidden border-b border-line" aria-labelledby="hero-title">
+      <img src="/static/img/centro-monitoreo.jpg" alt="" class="hero-photo absolute inset-0 -z-20 size-full object-cover object-[60%_35%]">
+      <div class="hero-scrim absolute inset-0 -z-10" aria-hidden="true"></div>
 
-      <div class="card">
-        <h2>Captura</h2>
-        <p>Privilegios de captura: <strong id="privileges">—</strong></p>
-        <label>Interfaz <select id="iface"></select></label>
-        <div class="row">
-          <button id="capture-start">Iniciar captura</button>
-          <button id="capture-stop" class="secondary">Detener</button>
-          <span id="capture-state" class="pill">Detenida</span>
+      <div class="wrap pt-16 pb-12 sm:pt-24 sm:pb-14">
+        <div class="hero-text max-w-3xl">
+          <h1 id="hero-title" class="font-display text-[2.6rem] leading-[1.02] font-semibold tracking-[-0.025em] text-fg sm:text-[4rem]">Vigila tu red de laboratorio</h1>
+          <p class="mt-4 max-w-2xl text-[17px] leading-relaxed text-neutral-200">
+            NetWatch escucha el tráfico de las redes que declares y te avisa, en palabras sencillas, si alguien intenta espiarlas.
+          </p>
         </div>
-        <h3>Analizar archivo .pcap</h3>
-        <div class="row">
-          <input type="file" id="pcap-file" accept=".pcap,.pcapng,.cap">
-          <button id="upload">Analizar</button>
+
+        <div class="hero-controls mt-9 space-y-4" aria-labelledby="control-title">
+          <h2 id="control-title" class="sr-only">Configuración y captura</h2>
+
+          <div class="grid items-end gap-3 md:grid-cols-[minmax(0,1fr)_13rem_auto]">
+            <div class="min-w-0">
+              <div class="field-head"><label for="networks" class="field-label text-neutral-200">Subred(es) permitidas</label>
+                <button type="button" class="help-btn" data-help="subred">?</button></div>
+              <div class="relative">
+                <svg class="pointer-events-none absolute top-1/2 left-4 size-[18px] -translate-y-1/2 text-neutral-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="16" y="16" width="6" height="6" rx="1"/><path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3"/><path d="M12 12V8"/></svg>
+                <input id="networks" class="field field-glass h-12 pl-11 font-mono text-sm" placeholder="Por ejemplo: 192.168.56.0/24, 10.0.0.0/8"
+                       autocomplete="off" spellcheck="false" aria-describedby="control-hint">
+              </div>
+            </div>
+            <div>
+              <div class="field-head"><label for="gateway" class="field-label text-neutral-200">Gateway</label>
+                <button type="button" class="help-btn" data-help="gateway">?</button></div>
+              <input id="gateway" class="field field-glass h-12 font-mono text-sm" placeholder="Ej.: 192.168.56.1" autocomplete="off" spellcheck="false">
+            </div>
+            <button type="button" id="save-settings" class="btn btn-secondary press h-12 bg-black/30 backdrop-blur-md">Aplicar</button>
+          </div>
+
+          <div class="flex flex-wrap items-end gap-3">
+            <div class="min-w-[16rem] flex-1 md:max-w-xl">
+              <div class="field-head"><label for="iface" class="field-label text-neutral-200">Interfaz de red</label>
+                <button type="button" class="help-btn" data-help="interfaz">?</button></div>
+              <select id="iface" class="field field-glass h-12 font-mono text-sm"></select>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" id="capture-start" class="btn btn-go press h-12" aria-describedby="control-hint">
+                <svg class="btn-icon nudge-right" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>
+                Iniciar captura
+              </button>
+              <button type="button" id="capture-stop" class="btn btn-stop press h-12 bg-black/30 backdrop-blur-md">
+                <svg class="btn-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+                Detener
+              </button>
+              <button type="button" id="upload" class="btn btn-secondary press h-12 bg-black/30 backdrop-blur-md">
+                <svg class="btn-icon nudge-up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"/><path d="m7 8 5-5 5 5"/><path d="M5 21h14"/></svg>
+                Cargar .PCAP
+              </button>
+            </div>
+          </div>
+          <input type="file" id="pcap-file" class="sr-only" accept=".pcap,.pcapng,.cap" tabindex="-1" aria-label="Archivo de captura .pcap">
+          <p id="control-hint" class="hidden max-w-3xl rounded-xl border border-amber-400/40 bg-[#2A1E0A]/85 px-4 py-2.5 text-sm text-amber-100 backdrop-blur-md"></p>
+        </div>
+
+        <ol class="hero-steps mt-8 flex flex-wrap gap-2" aria-label="Pasos para empezar">
+          <li id="setup-net" class="step" data-done="false"><span class="step-mark" aria-hidden="true">1</span><span>Declara la subred de tu laboratorio</span><span class="sr-only step-state">pendiente</span></li>
+          <li id="setup-legal" class="step" data-done="false"><span class="step-mark" aria-hidden="true">2</span><span>Acepta el aviso de uso autorizado</span><span class="sr-only step-state">pendiente</span></li>
+          <li id="setup-data" class="step" data-done="false"><span class="step-mark" aria-hidden="true">3</span><span>Carga un archivo .pcap o inicia una captura</span><span class="sr-only step-state">pendiente</span></li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- Resumen -->
+    <section id="resumen" aria-labelledby="summary-title" class="wrap pt-12">
+      <div class="flex flex-wrap items-end justify-between gap-4 border-b border-line pb-5">
+        <div>
+          <h2 id="summary-title" class="section-title">Resumen de la sesión</h2>
+          <p id="session-meta" class="section-sub">Sin sesiones todavía: cargue un .pcap o inicie una captura.</p>
+        </div>
+        <div class="flex items-center gap-2.5">
+          <label for="session" class="text-sm font-medium text-muted">Sesión</label>
+          <select id="session" class="field h-10 w-72 max-w-[70vw] rounded-full text-sm"><option value="">Última (automático)</option></select>
+        </div>
+      </div>
+
+      <!-- Estado de la red, en palabras simples -->
+      <div id="verdict" class="verdict v-empty mt-8">
+        <div class="flex items-start gap-4">
+          <span id="verdict-icon" class="grid size-12 shrink-0 place-items-center rounded-full bg-white/[0.05] text-muted ring-1 ring-inset ring-white/15"></span>
+          <div class="min-w-0 flex-1" role="status" aria-live="polite">
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+              <p id="verdict-title" class="font-display text-2xl font-semibold tracking-[-0.01em] text-fg">Sin datos todavía</p>
+              <span id="verdict-label" class="badge tone-slate">Sin datos</span>
+            </div>
+            <p id="verdict-text" class="mt-1.5 max-w-3xl text-[15px] leading-relaxed text-muted">Cargue un archivo .pcap o inicie una captura en vivo para que NetWatch analice la red.</p>
+          </div>
+        </div>
+        <ul id="verdict-findings" class="mt-5 hidden border-t border-white/10 pt-5" aria-label="Hallazgos"></ul>
+      </div>
+
+      <!-- Indicadores: una sola franja, separados por líneas finas -->
+      <div class="kpi-grid mt-10 grid" aria-label="Indicadores de la sesión">
+        <article id="k-packets-card" class="stat" aria-labelledby="k-packets-label">
+          <div class="flex items-center gap-2">
+            <span class="kpi-icon bg-theme-darker/60 text-theme-primary ring-theme-primary/25">
+              <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+            </span>
+            <h3 id="k-packets-label" class="stat-label">Paquetes capturados</h3>
+            <button type="button" class="help-btn" data-help="paquetes">?</button>
+          </div>
+          <p id="k-packets" class="kpi-value mt-4">0</p>
+          <p class="mt-2 text-sm text-subtle"><span id="k-pps" class="font-mono text-theme-primary">0 pps</span> · <span id="k-discarded">0 descartados fuera de alcance</span></p>
+        </article>
+
+        <article class="stat" aria-labelledby="k-devices-label">
+          <div class="flex items-center gap-2">
+            <span class="kpi-icon bg-theme-darker/60 text-theme-primary ring-theme-primary/25">
+              <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg>
+            </span>
+            <h3 id="k-devices-label" class="stat-label">Dispositivos activos</h3>
+            <button type="button" class="help-btn" data-help="dispositivos">?</button>
+          </div>
+          <p id="k-devices" class="kpi-value mt-4">0</p>
+          <p id="k-devices-sub" class="mt-2 text-sm text-subtle">hosts con IP y MAC observadas</p>
+        </article>
+
+        <article id="k-alerts-card" class="stat" aria-labelledby="k-alerts-label">
+          <div class="flex items-center gap-2">
+            <span id="k-alerts-icon" class="kpi-icon tone-slate">
+              <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+            </span>
+            <h3 id="k-alerts-label" class="stat-label">Alertas de seguridad</h3>
+            <button type="button" class="help-btn" data-help="alertas">?</button>
+          </div>
+          <p id="k-alerts" class="kpi-value mt-4">0</p>
+          <p id="k-alerts-sub" class="mt-2 text-sm text-subtle">sin ataques detectados</p>
+        </article>
+
+        <article id="k-creds-card" class="stat" aria-labelledby="k-creds-label">
+          <div class="flex items-center gap-2">
+            <span id="k-creds-icon" class="kpi-icon tone-slate">
+              <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg>
+            </span>
+            <h3 id="k-creds-label" class="stat-label">Credenciales expuestas</h3>
+            <button type="button" class="help-btn" data-help="credenciales">?</button>
+          </div>
+          <p id="k-creds" class="kpi-value mt-4">0</p>
+          <p class="mt-2 text-sm text-subtle">en texto plano · HTTP, FTP, POP3</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- Gráficos -->
+    <section id="trafico" class="wrap pt-16" aria-labelledby="traffic-title">
+      <div class="border-b border-line pb-5">
+        <h2 id="traffic-title" class="section-title">Tráfico</h2>
+        <p class="section-sub">Lo que pasa por la red ahora mismo y qué protocolos se usan.</p>
+      </div>
+      <div class="mt-8 grid gap-x-12 gap-y-12 lg:grid-cols-12">
+        <div class="min-w-0 lg:col-span-8">
+          <div class="mb-5 flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <div class="flex items-center gap-2"><h3 class="card-title">Tráfico en tiempo real</h3>
+                <button type="button" class="help-btn" data-help="trafico">?</button></div>
+              <p id="pps-sub" class="card-sub">Paquetes por segundo · últimos 60 s</p>
+            </div>
+            <span id="pps-badge" class="badge tone-slate">SIN DATOS</span>
+          </div>
+          <div class="relative h-64 sm:h-72">
+            <canvas id="pps-chart" role="img" aria-label="Paquetes por segundo en los últimos 60 segundos"></canvas>
+            <p id="pps-empty" class="absolute inset-0 grid place-items-center text-[15px] text-subtle">Sin tráfico en esta sesión</p>
+          </div>
+        </div>
+        <div class="min-w-0 lg:col-span-4 lg:border-l lg:border-line lg:pl-12">
+          <div class="mb-5">
+            <div class="flex items-center gap-2"><h3 class="card-title">Protocolos</h3>
+              <button type="button" class="help-btn" data-help="protocolo">?</button></div>
+            <p class="card-sub">Porcentaje de paquetes analizados</p>
+          </div>
+          <div class="grid items-center gap-6 sm:grid-cols-2 lg:grid-cols-1 2xl:grid-cols-2">
+            <div class="relative mx-auto h-52 w-full max-w-[13rem] min-w-0">
+              <canvas id="proto-chart" role="img" aria-label="Distribución de protocolos"></canvas>
+              <p id="proto-empty" class="absolute inset-0 grid place-items-center text-[15px] text-subtle">Sin datos</p>
+            </div>
+            <ul id="proto-legend" class="min-w-0 space-y-2.5 text-[15px]" aria-label="Leyenda de protocolos"></ul>
+          </div>
         </div>
       </div>
     </section>
 
-    <section class="card">
-      <div class="row spread">
-        <label>Sesión <select id="session"><option value="">Última (automático)</option></select></label>
-        <div class="row" id="exports">
-          <span>Exportar:</span>
-          <a class="button secondary" data-export="alerts.csv">Alertas CSV</a>
-          <a class="button secondary" data-export="alerts.json">Alertas JSON</a>
-          <a class="button secondary" data-export="packets.csv">Paquetes CSV</a>
-          <a class="button secondary" data-export="session.pcap">Captura .pcap</a>
+    <!-- Análisis detallado -->
+    <section id="analisis" class="wrap pt-16 pb-6" aria-labelledby="analysis-title">
+      <div class="border-b border-line pb-5">
+        <h2 id="analysis-title" class="section-title">Análisis detallado</h2>
+        <p class="section-sub">Paquetes, equipos, conversaciones, alertas y credenciales de la sesión elegida.</p>
+      </div>
+
+      <div role="tablist" aria-label="Vistas de análisis" class="tabbar -mx-1 mt-6 flex gap-2 overflow-x-auto px-1 py-1">
+        <button type="button" role="tab" id="tab-packets" class="tab press-soft" aria-selected="true" aria-controls="panel-packets" data-tab="packets">
+          Tráfico en vivo <span id="count-packets" class="tab-count">0</span></button>
+        <button type="button" role="tab" id="tab-ipmac" class="tab press-soft" aria-selected="false" aria-controls="panel-ipmac" data-tab="ipmac" tabindex="-1">
+          IP y MAC <span id="count-ipmac" class="tab-count">0</span></button>
+        <button type="button" role="tab" id="tab-conversations" class="tab press-soft" aria-selected="false" aria-controls="panel-conversations" data-tab="conversations" tabindex="-1">
+          Conversaciones <span id="count-conversations" class="tab-count">0</span></button>
+        <button type="button" role="tab" id="tab-alerts" class="tab press-soft" aria-selected="false" aria-controls="panel-alerts" data-tab="alerts" tabindex="-1">
+          Alertas <span id="count-alerts" class="tab-count">0</span></button>
+        <button type="button" role="tab" id="tab-credentials" class="tab press-soft" aria-selected="false" aria-controls="panel-credentials" data-tab="credentials" tabindex="-1">
+          Credenciales <span id="count-credentials" class="tab-count">0</span></button>
+      </div>
+
+      <!-- 1. Paquetes -->
+      <div id="panel-packets" role="tabpanel" aria-labelledby="tab-packets" class="tabpanel pt-6" tabindex="0">
+        <form id="packet-filters" role="search" class="flex flex-wrap items-end gap-3">
+          <label class="w-full sm:w-64">
+            <span class="field-label">IP origen o destino</span>
+            <input id="f-ip" class="field font-mono text-sm" placeholder="Ej.: 192.168.56.10" autocomplete="off" spellcheck="false" aria-describedby="filter-error">
+          </label>
+          <div class="w-40">
+            <div class="field-head"><label for="f-protocol" class="field-label">Protocolo</label>
+              <button type="button" class="help-btn" data-help="protocolo">?</button></div>
+            <select id="f-protocol" class="field">
+              <option value="">Todos</option><option>ARP</option><option>DNS</option><option>HTTP</option><option>HTTPS</option>
+            </select>
+          </div>
+          <div class="w-32">
+            <div class="field-head"><label for="f-port" class="field-label">Puerto</label>
+              <button type="button" class="help-btn" data-help="puerto">?</button></div>
+            <input id="f-port" class="field font-mono text-sm" placeholder="Ej.: 80" inputmode="numeric" autocomplete="off" aria-describedby="filter-error">
+          </div>
+          <button type="reset" class="btn btn-secondary press">Limpiar filtros</button>
+          <button type="button" id="export-view" class="btn btn-secondary press sm:ml-auto">
+            <svg class="btn-icon nudge-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+            Exportar vista (CSV)
+          </button>
+        </form>
+        <p id="filter-error" class="mt-2 hidden text-sm text-red-300" role="alert"></p>
+        <div class="table-wrap mt-5">
+          <table class="w-full text-sm">
+            <thead><tr>
+              <th scope="col" class="th">ID</th><th scope="col" class="th">Timestamp</th><th scope="col" class="th">IP origen</th>
+              <th scope="col" class="th">IP destino</th><th scope="col" class="th">Protocolo</th><th scope="col" class="th">Puerto</th>
+              <th scope="col" class="th text-right">Longitud</th><th scope="col" class="th">Info</th>
+            </tr></thead>
+            <tbody id="packets-body" class="divide-y divide-line"></tbody>
+          </table>
+        </div>
+        <div class="mt-3 flex flex-wrap items-center justify-between gap-3">
+          <p id="packets-note" class="text-sm text-subtle">Se muestran los paquetes más recientes que coinciden con los filtros.</p>
+          <button type="button" id="packets-more" class="btn btn-secondary press hidden">Mostrar 25 más</button>
         </div>
       </div>
-      <div class="counters">
-        <div><span id="c-total">0</span>paquetes</div>
-        <div><span id="c-analyzed">0</span>analizados</div>
-        <div><span id="c-discarded">0</span>descartados</div>
-        <div><span id="c-alerts">0</span>alertas</div>
-        <div><span id="c-credentials">0</span>credenciales</div>
+
+      <!-- 2. IP y MAC -->
+      <div id="panel-ipmac" role="tabpanel" aria-labelledby="tab-ipmac" class="tabpanel hidden pt-6" tabindex="0">
+        <p class="mb-5 flex max-w-4xl flex-wrap items-center gap-x-2 text-[15px] leading-relaxed text-muted">Correspondencia observada entre direcciones IP y MAC dentro de las subredes declaradas.
+          Una misma IP asociada a varias MAC en poco tiempo indica un posible envenenamiento ARP (ARP spoofing).
+          <button type="button" class="help-btn" data-help="arp">?</button></p>
+        <div class="table-wrap max-h-[32rem]">
+          <table class="w-full text-sm">
+            <thead><tr>
+              <th scope="col" class="th">Dirección IP</th><th scope="col" class="th">Dirección MAC asociada</th>
+              <th scope="col" class="th"><span class="inline-flex items-center gap-1.5">Fabricante (OUI) <button type="button" class="help-btn" data-help="oui">?</button></span></th>
+              <th scope="col" class="th">Última vez visto</th>
+              <th scope="col" class="th"><span class="inline-flex items-center gap-1.5">Estado <button type="button" class="help-btn" data-help="estado">?</button></span></th>
+            </tr></thead>
+            <tbody id="ipmac-body" class="divide-y divide-line"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 3. Conversaciones -->
+      <div id="panel-conversations" role="tabpanel" aria-labelledby="tab-conversations" class="tabpanel hidden pt-6" tabindex="0">
+        <p class="mb-5 flex flex-wrap items-center gap-x-2 text-[15px] text-muted">Pares de direcciones que más tráfico intercambian (top talkers).
+          <button type="button" class="help-btn" data-help="conversaciones">?</button></p>
+        <div class="table-wrap max-h-[32rem]">
+          <table class="w-full text-sm">
+            <thead><tr>
+              <th scope="col" class="th w-12">#</th><th scope="col" class="th">IP A · IP B</th>
+              <th scope="col" class="th text-right">Paquetes</th><th scope="col" class="th text-right">Bytes</th>
+              <th scope="col" class="th w-[30%]">% del tráfico total</th>
+            </tr></thead>
+            <tbody id="conversations-body" class="divide-y divide-line"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 4. Alertas -->
+      <div id="panel-alerts" role="tabpanel" aria-labelledby="tab-alerts" class="tabpanel hidden pt-6" tabindex="0">
+        <div class="mb-5 flex flex-wrap items-end gap-3">
+          <label class="w-64">
+            <span class="field-label">Tipo de alerta</span>
+            <select id="alert-filter" class="field">
+              <option value="all">Todas</option>
+              <option value="arp">ARP Spoofing / MITM</option>
+              <option value="scan">Port Scan</option>
+              <option value="creds">Credenciales expuestas</option>
+            </select>
+          </label>
+          <div class="ml-auto flex flex-wrap gap-2">
+            <a class="btn btn-secondary press cursor-pointer aria-disabled:pointer-events-none aria-disabled:opacity-40" data-export="alerts.csv">
+              <svg class="btn-icon nudge-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M12 18v-6"/><path d="m9 15 3 3 3-3"/></svg>
+              Exportar reporte de alertas (CSV)
+            </a>
+            <a class="btn btn-secondary press cursor-pointer aria-disabled:pointer-events-none aria-disabled:opacity-40" data-export="alerts.json">JSON</a>
+          </div>
+        </div>
+        <div class="table-wrap max-h-[36rem]">
+          <table class="w-full text-sm">
+            <thead><tr>
+              <th scope="col" class="th">ID alerta</th><th scope="col" class="th">Marca de tiempo</th>
+              <th scope="col" class="th"><span class="inline-flex items-center gap-1.5">Tipo de evento <button type="button" class="help-btn" data-help="tipos">?</button></span></th>
+              <th scope="col" class="th"><span class="inline-flex items-center gap-1.5">Severidad <button type="button" class="help-btn" data-help="severidad">?</button></span></th>
+              <th scope="col" class="th">Origen / atacante</th><th scope="col" class="th">Destino / víctima</th>
+              <th scope="col" class="th">Qué significa · detalle técnico del evento</th>
+            </tr></thead>
+            <tbody id="alerts-body" class="divide-y divide-line"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 5. Credenciales -->
+      <div id="panel-credentials" role="tabpanel" aria-labelledby="tab-credentials" class="tabpanel hidden pt-6" tabindex="0">
+        <p class="mb-5 flex max-w-4xl items-start gap-2 text-[15px] leading-relaxed text-muted">
+          <svg class="mt-1 size-4 shrink-0 text-theme-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+          <span>NetWatch nunca almacena la contraseña real: solo guarda una versión enmascarada (primer y último carácter).
+          El botón del ojo muestra u oculta esa versión enmascarada en pantalla.</span>
+          <button type="button" class="help-btn mt-0.5" data-help="credenciales">?</button>
+        </p>
+        <div class="table-wrap max-h-[32rem]">
+          <table class="w-full text-sm">
+            <thead><tr>
+              <th scope="col" class="th">Timestamp</th><th scope="col" class="th">Protocolo</th><th scope="col" class="th">IP origen</th>
+              <th scope="col" class="th">Destino / URL</th><th scope="col" class="th">Credencial detectada</th>
+            </tr></thead>
+            <tbody id="credentials-body" class="divide-y divide-line"></tbody>
+          </table>
+        </div>
       </div>
     </section>
 
-    <section class="grid two">
-      <div class="card"><h2>Paquetes por segundo</h2><div class="chart"><canvas id="pps-chart"></canvas></div></div>
-      <div class="card"><h2>Por protocolo</h2><div class="chart"><canvas id="proto-chart"></canvas></div></div>
-    </section>
-
-    <section class="card">
-      <h2>Alertas</h2>
-      <div class="table-wrap"><table>
-        <thead><tr><th>Hora</th><th>Severidad</th><th>Tipo</th><th>Detalle</th></tr></thead>
-        <tbody id="alerts-body"></tbody>
-      </table></div>
-    </section>
-
-    <section class="grid two">
-      <div class="card">
-        <h2>Conversaciones</h2>
-        <div class="table-wrap"><table>
-          <thead><tr><th>IP A</th><th>IP B</th><th>Paquetes</th><th>Bytes</th></tr></thead>
-          <tbody id="conversations-body"></tbody>
-        </table></div>
+    <footer class="wrap">
+      <div class="mt-10 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-6 pb-8 text-sm text-subtle">
+        <span><span class="font-display text-base text-muted">NetWatch</span> · herramienta defensiva con fines educativos · solo escucha el tráfico, nunca lo envía.</span>
+        <span>Actualización automática cada 2 s</span>
       </div>
-      <div class="card">
-        <h2>Tabla IP ↔ MAC</h2>
-        <div class="table-wrap"><table>
-          <thead><tr><th>IP</th><th>MAC</th><th>Primera vez</th><th>Última vez</th></tr></thead>
-          <tbody id="ipmac-body"></tbody>
-        </table></div>
-      </div>
-    </section>
-
-    <section class="card">
-      <h2>Credenciales en texto plano</h2>
-      <div class="table-wrap"><table>
-        <thead><tr><th>Hora</th><th>Protocolo</th><th>Origen</th><th>Destino</th><th>Usuario</th><th>Contraseña</th></tr></thead>
-        <tbody id="credentials-body"></tbody>
-      </table></div>
-    </section>
-
-    <section class="card">
-      <h2>Paquetes</h2>
-      <form id="packet-filters" class="row">
-        <input id="f-ip" placeholder="IP (ej. 192.168.56.10)">
-        <input id="f-protocol" placeholder="Protocolo (ej. HTTP)">
-        <input id="f-port" placeholder="Puerto (ej. 80)" inputmode="numeric">
-        <button type="submit">Filtrar</button>
-        <button type="reset" class="secondary">Limpiar</button>
-      </form>
-      <div class="table-wrap"><table>
-        <thead><tr><th>Hora</th><th>Protocolo</th><th>Origen</th><th>Destino</th><th>Flags</th><th>Bytes</th></tr></thead>
-        <tbody id="packets-body"></tbody>
-      </table></div>
-    </section>
+    </footer>
   </main>
 
-  <script src="/static/chart.umd.min.js"></script>
-  <script src="/static/app.js"></script>
+  <div id="help-bubble" role="status" aria-live="polite"
+       class="popover fixed z-[70] hidden w-80 max-w-[calc(100vw-1.5rem)] rounded-2xl border border-line-strong bg-raised p-4 text-[15px] shadow-[0_20px_50px_-12px_rgba(0,0,0,0.7)]">
+    <p id="help-title" class="font-display text-[17px] font-semibold text-theme-primary"></p>
+    <p id="help-text" class="mt-1.5 leading-relaxed text-muted"></p>
+  </div>
+
+  <div id="message" role="status" aria-live="polite" data-open="false"
+       class="toast pointer-events-none fixed right-4 bottom-4 z-[60] max-w-sm rounded-xl border px-4 py-3 text-[15px] shadow-[0_16px_40px_-8px_rgba(0,0,0,0.6)]"></div>
 </body>
 </html>

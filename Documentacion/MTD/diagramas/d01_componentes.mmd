@@ -1,0 +1,51 @@
+flowchart TB
+  subgraph P["Capa de Presentación"]
+    direction LR
+    HTML["index.html<br/>Panel web"]
+    JS["app.js<br/>Lógica del panel"]
+    TW["Tailwind CSS<br/>(CDN)"]
+    CH["Chart.js<br/>(CDN + copia local)"]
+  end
+  subgraph A["Capa de Aplicación"]
+    direction LR
+    FL["web/app.py · Flask<br/>API REST JSON en 127.0.0.1"]
+    CLI["CLI · línea de comandos<br/>python -m netwatch"]
+  end
+  subgraph N["Capa de Lógica de Negocio"]
+    direction LR
+    PIPE["pipeline.py<br/>Pipeline"]
+    CAP["capture/<br/>sources.py · packet.py"]
+    AN["analyzers/<br/>arp_spoof · port_scan · credentials<br/>conversations · ip_mac · alerts"]
+    SC["scope.py · config.py · legal.py"]
+  end
+  subgraph D["Capa de Datos"]
+    direction LR
+    REPO["db/repository.py<br/>Repository"]
+    DB[("SQLite<br/>data/netwatch.db")]
+    PC[("data/sessions/<br/>session_N.pcap")]
+    ST[("data/<br/>settings.json")]
+  end
+  subgraph E["Librerías y sistema"]
+    direction LR
+    SCAPY["Scapy"]
+    NPCAP["Npcap / libpcap"]
+    NIC["Interfaz de red<br/>o archivo .pcap"]
+  end
+  HTML --> JS
+  JS --> TW
+  JS --> CH
+  JS -- "fetch JSON cada 2 s" --> FL
+  FL --> PIPE
+  CLI --> PIPE
+  FL --> SC
+  CLI --> SC
+  FL --> REPO
+  PIPE --> CAP
+  PIPE --> AN
+  PIPE --> REPO
+  PIPE --> PC
+  SC --> ST
+  REPO --> DB
+  CAP --> SCAPY
+  SCAPY --> NPCAP
+  NPCAP --> NIC

@@ -7,3 +7,11 @@ __pycache__/
 .DS_Store
 CLAUDE.md
 PROMPTS.md
+# LaTeX auxiliary files
+Documentacion/**/build/
+# Herramientas locales del editor/IA y respaldos
+.claude/
+.impeccable/
+_respaldo_ui_antes/
+# PDF de ejemplo entregados por el curso (plantillas, no forman parte del proyecto)
+Documentacion/*_Ejemplo.pdf

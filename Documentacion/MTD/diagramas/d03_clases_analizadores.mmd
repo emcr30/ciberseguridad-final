@@ -1,0 +1,65 @@
+classDiagram
+  direction TB
+  class Alert {
+    <<dataclass>>
+    +float ts
+    +str type
+    +str severity
+    +str subject
+    +str detail
+    +str src_ip
+    +str dst_ip
+    +str src_mac
+    +int id
+  }
+  class Deduplicator {
+    +float seconds = 60
+    +allow(alert) bool
+  }
+  class ArpSpoofDetector {
+    +str gateway
+    +float window = 30
+    +dict ip_macs
+    +dict mac_ips
+    +process(info) list~Alert~
+    -_recent(seen, ts) list
+  }
+  class PortScanDetector {
+    +float window = 10
+    +int threshold = 15
+    +dict pairs
+    +process(info) list~Alert~
+    -_update(src, dst, pair, ts) list~Alert~
+    -_detail(src, dst, pair) str
+  }
+  class _Pair {
+    <<dataclass>>
+    +dict recent
+    +set scanned
+    +set open
+    +Alert alert
+  }
+  class CredentialDetector {
+    -dict _pending_user
+    +process(info) list~Credential~
+    -_user_pass(info) list~Credential~
+    -_http(info) list~Credential~
+  }
+  class Credential {
+    <<dataclass>>
+    +float ts
+    +str protocol
+    +str src_ip
+    +str dst_ip
+    +int dport
+    +str username
+    +str password_masked
+    +to_alert() Alert
+  }
+  PortScanDetector "1" *-- "*" _Pair : por par origen-destino
+  _Pair --> Alert : alerta activa
+  ArpSpoofDetector ..> Alert : genera
+  PortScanDetector ..> Alert : genera
+  CredentialDetector ..> Credential : genera
+  Credential ..> Alert : to_alert()
+  Deduplicator ..> Alert : filtra repetidas

@@ -62,7 +62,8 @@ class PortScanDetector:
         if len(pair.recent) >= self.threshold:
             pair.scanned = set(pair.recent)
             pair.alert = Alert(ts, "PORT_SCAN", SEVERITY_HIGH, f"{info.src_ip}->{info.dst_ip}",
-                               self._detail(info.src_ip, info.dst_ip, pair), src_ip=info.src_ip)
+                               self._detail(info.src_ip, info.dst_ip, pair), src_ip=info.src_ip,
+                               dst_ip=info.dst_ip, src_mac=info.src_mac)
             return [pair.alert]
         return []
 

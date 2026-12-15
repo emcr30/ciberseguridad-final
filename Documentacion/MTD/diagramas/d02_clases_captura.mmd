@@ -1,0 +1,82 @@
+classDiagram
+  direction LR
+  class PacketInfo {
+    <<dataclass>>
+    +float ts
+    +int length
+    +str protocol
+    +str src_mac
+    +str dst_mac
+    +str src_ip
+    +str dst_ip
+    +int sport
+    +int dport
+    +str tcp_flags
+    +int arp_op
+    +bytes payload
+  }
+  class packet_py {
+    <<módulo capture/packet.py>>
+    +classify(pkt) str
+    +normalize(pkt) PacketInfo
+  }
+  class LiveSource {
+    +str iface
+    -AsyncSniffer _sniffer
+    +start(timeout)
+    +stop()
+  }
+  class sources_py {
+    <<módulo capture/sources.py>>
+    +has_capture_privileges() bool
+    +list_interfaces(networks) list
+    +file_source(path) PcapReader
+  }
+  class Pipeline {
+    +list networks
+    +list detectors
+    +CredentialDetector cred_detector
+    +Deduplicator dedup
+    +Repository repo
+    +int session_id
+    +int total
+    +Counter discarded
+    +Counter protocols
+    +int self_port
+    +handle(raw_pkt) PacketInfo
+    +summary() dict
+    +finish() dict
+    -_is_self_traffic(info) bool
+    -_discard_reason(raw_pkt, info) str
+    -_raise(alert)
+    -_store(info)
+  }
+  class Repository {
+    +Connection conn
+    +int max_packets
+    +create_session(source, name) int
+    +finish_session(sid, total, discarded)
+    +add_packet(sid, info)
+    +flush()
+    +filter_packets(sid, ip, protocol, port, limit) list
+    +protocol_counts(sid) dict
+    +packets_per_second(sid) list
+    +update_conversation(sid, ip_a, ip_b, length, ts)
+    +update_ip_mac(sid, ip, mac, ts)
+    +add_alert(sid, ts, type, severity, detail, src_ip, dst_ip, src_mac) int
+    +add_credential(sid, cred)
+  }
+  class CaptureState {
+    +Lock lock
+    +LiveSource source
+    +Pipeline pipeline
+    +str iface
+    +running() bool
+  }
+  sources_py ..> LiveSource : crea
+  LiveSource ..> Pipeline : callback handle()
+  Pipeline ..> packet_py : normalize()
+  packet_py ..> PacketInfo : crea
+  Pipeline --> Repository : persiste
+  CaptureState --> LiveSource
+  CaptureState --> Pipeline

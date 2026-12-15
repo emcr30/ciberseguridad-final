@@ -31,17 +31,18 @@ class ArpSpoofDetector:
         macs = self._recent(self.ip_macs[ip], ts)
         ips = self._recent(self.mac_ips[mac], ts)
 
+        who = {"src_ip": ip, "dst_ip": info.dst_ip, "src_mac": mac}
         alerts = []
         if len(macs) >= 2:
             alerts.append(Alert(ts, "ARP_SPOOFING", SEVERITY_HIGH, ip,
                                 f"La IP {ip} aparece con {len(macs)} MAC distintas en "
-                                f"{self.window:g} s: {', '.join(macs)}", src_ip=ip))
+                                f"{self.window:g} s: {', '.join(macs)}", **who))
             if ip == self.gateway:
                 alerts.append(Alert(ts, "MITM", SEVERITY_CRITICAL, f"gateway:{ip}",
                                     f"Posible MITM: conflicto ARP sobre el gateway {ip} "
-                                    f"(MAC: {', '.join(macs)}). Última MAC: {mac}", src_ip=ip))
+                                    f"(MAC: {', '.join(macs)}). Última MAC: {mac}", **who))
         if len(ips) >= 2:
             alerts.append(Alert(ts, "MITM", SEVERITY_CRITICAL, f"mac:{mac}",
                                 f"Posible MITM: la MAC {mac} reclama {len(ips)} IPs en "
-                                f"{self.window:g} s: {', '.join(ips)}", src_ip=ip))
+                                f"{self.window:g} s: {', '.join(ips)}", **who))
         return alerts

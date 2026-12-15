@@ -1,0 +1,964 @@
+% =====================================================================
+%  Memoria Técnica Descriptiva (MTD) - NetWatch
+%  Proyecto 7: Analizador de Tráfico y Detector de ARP Spoofing
+%  Compila con pdfLaTeX, XeLaTeX o LuaLaTeX (por ejemplo, en Overleaf).
+%  Imágenes en figuras/; fuentes Mermaid de los diagramas en diagramas/.
+% =====================================================================
+\documentclass[11pt,a4paper]{article}
+
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[utf8]{inputenc}
+  \usepackage[T1]{fontenc}
+  \usepackage{lmodern}
+\else
+  \usepackage{fontspec}
+\fi
+\usepackage[spanish,es-noshorthands,es-tabla]{babel}
+\usepackage[a4paper,top=2.5cm,bottom=2.5cm,left=2.5cm,right=2.5cm,headheight=15pt]{geometry}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{pdflscape}
+\usepackage[labelfont=bf,labelsep=colon,font=small]{caption}
+\usepackage{xcolor}
+\usepackage{fancyhdr}
+\usepackage{enumitem}
+\usepackage{listings}
+\usepackage[most]{tcolorbox}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{titlesec}
+\usepackage{amssymb}
+\usepackage{url}
+\usepackage{microtype}
+\usepackage[colorlinks=true,linkcolor=blue,urlcolor=blue,citecolor=blue]{hyperref}
+
+\graphicspath{{figuras/}}
+\setlength{\parindent}{1.5em}
+\setlength{\parskip}{3pt}
+\setlength{\emergencystretch}{2.5em}
+\titlelabel{\thetitle.\quad}
+\urlstyle{tt}
+% Allow line breaks after underscores in \path{} (long test names in tables)
+\expandafter\def\expandafter\UrlBreaks\expandafter{\UrlBreaks\do\_}
+
+% ---------- Datos del documento (editar aquí) ----------
+\newcommand{\proyecto}{NetWatch}
+\newcommand{\fecha}{\today}
+
+% ---------- Encabezado y pie ----------
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{Proyecto 7}
+\fancyhead[R]{\proyecto}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+% ---------- Figuras: \figura[opciones de includegraphics]{archivo}{título}{etiqueta} ----------
+\newcommand{\figura}[4][width=\textwidth]{%
+  \begin{figure}[H]
+    \centering
+    \includegraphics[#1,keepaspectratio]{#2}
+    \caption{#3}\label{#4}
+    \vspace{-3pt}{\footnotesize\textit{Fuente: Elaboración propia}}
+  \end{figure}}
+
+% ---------- Código ----------
+\definecolor{codefondo}{RGB}{250,250,250}
+\definecolor{codeclave}{RGB}{0,0,200}
+\definecolor{codetexto}{RGB}{160,30,30}
+\definecolor{codecoment}{RGB}{0,120,0}
+\lstset{
+  literate={á}{{\'a}}1 {é}{{\'e}}1 {í}{{\'i}}1 {ó}{{\'o}}1 {ú}{{\'u}}1 {ñ}{{\~n}}1
+           {Á}{{\'A}}1 {É}{{\'E}}1 {Í}{{\'I}}1 {Ó}{{\'O}}1 {Ú}{{\'U}}1 {Ñ}{{\~N}}1
+           {¿}{{?`}}1 {¡}{{!`}}1,
+  basicstyle=\ttfamily\footnotesize, keywordstyle=\color{codeclave}, stringstyle=\color{codetexto},
+  commentstyle=\color{codecoment}\itshape, numbers=left, numberstyle=\tiny\color{gray}, numbersep=6pt,
+  frame=single, rulecolor=\color{gray!50}, backgroundcolor=\color{codefondo}, breaklines=true,
+  breakatwhitespace=false, columns=fullflexible, keepspaces=true, showstringspaces=false, upquote=true,
+  xleftmargin=14pt, framexleftmargin=10pt, aboveskip=8pt, belowskip=8pt, tabsize=4}
+\lstdefinestyle{arbol}{numbers=none, frame=none, backgroundcolor=\color{white}, basicstyle=\ttfamily\small,
+  keywordstyle=\color{black}, commentstyle=\color{gray}, xleftmargin=0pt}
+
+\newcommand{\codigo}[1]{\texttt{#1}}
+
+% =====================================================================
+\begin{document}
+
+% ---------- Portada ----------
+\begin{titlepage}
+  \centering
+  \vspace*{2.5cm}
+  {\LARGE\bfseries Universidad La Salle - Arequipa\par}
+  \vspace{0.8cm}
+  {\large Facultad de Ingeniería\par}
+  \vspace{0.3cm}
+  {\large Escuela Profesional de Ingeniería de Software\par}
+  \vspace{2.5cm}
+  {\LARGE\bfseries MTD\par}
+  \vspace{0.2cm}
+  {\large Memoria Técnica Descriptiva\par}
+  \vspace{0.4cm}
+  {\Large \proyecto\par}
+  \vspace{0.2cm}
+  {\large Analizador de Tráfico y Detector de ARP Spoofing\par}
+  \vspace{0.8cm}
+  {\large\textbf{Proyecto 7:} Sniffing, Análisis de Tráfico,\\ MITM, Spoofing\par}
+  \vfill
+  {\large\textbf{Curso:} Ciberseguridad\par}
+  \vspace{0.25cm}
+  {\large\textbf{Semestre:} X\par}
+  \vspace{0.25cm}
+  {\large\textbf{Docente:} Marco Antonio Camacho Alatrista\par}
+  \vspace{0.25cm}
+  {\large\textbf{Estudiantes:}\par}
+  \vspace{0.1cm}
+  {\large Rodrigo Cesar Ancori Tacca\par}
+  {\large Evelyn Milagros Chipana Ramos\par}
+  \vspace{1.2cm}
+  {\large Arequipa, Perú\par}
+  {\large \fecha\par}
+  \vspace{1cm}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% =====================================================================
+\section{Objetivo}
+
+Desarrollar una herramienta que capture y analice tráfico de una red de laboratorio, identifique
+protocolos y credenciales en texto plano, y detecte ataques de envenenamiento ARP característicos
+de un ataque \emph{man-in-the-middle}, cubriendo los ataques de red de la Semana 6.
+
+\section{Título del Software}
+
+\textbf{\proyecto} - Analizador de Tráfico y Detector de ARP Spoofing.
+
+\section{Tecnologías Utilizadas}
+
+El proyecto \proyecto{} ha sido desarrollado utilizando las siguientes tecnologías:
+
+\begin{table}[H]
+\centering
+\begin{tabularx}{\textwidth}{>{\bfseries}l X}
+\toprule
+Área & Tecnología \\
+\midrule
+Lenguaje & Python 3.12 o superior (probado con Python 3.13). \\
+Captura y análisis & Scapy 2.8: \codigo{AsyncSniffer} (captura en vivo), \codigo{PcapReader} (lectura de archivos) y \codigo{PcapWriter} (exportación). Npcap en Windows y libpcap en macOS como controlador de captura. \\
+Base de datos & SQLite mediante el módulo estándar \codigo{sqlite3}. \\
+Backend del panel & Flask 3.1 (servidor Werkzeug) con una API REST en JSON. \\
+Frontend & HTML5 + JavaScript, Tailwind CSS 4.3 y Chart.js 4.4.1 desde CDN, fijados por versión y hash SRI (Chart.js tiene además una copia local de respaldo). Tipografías Literata (títulos), Instrument Sans (texto) y JetBrains Mono (datos técnicos). \\
+Fabricantes (OUI) & Base de datos \emph{manuf} incluida en Scapy. \\
+Pruebas & pytest 9 (112 pruebas automáticas). \\
+Diagramas & Mermaid (fuentes \codigo{.mmd} en la carpeta \codigo{diagramas}). \\
+\bottomrule
+\end{tabularx}
+\caption{Tecnologías utilizadas}
+\end{table}
+
+De las tecnologías sugeridas, la lectura de capturas se resolvió directamente con Scapy, por lo que
+no fue necesario pyshark (opcional). Para el frontend se eligió HTML con Chart.js en lugar de Dash.
+
+% =====================================================================
+\section{Requisitos Funcionales}
+
+El sistema \proyecto{} cumple con los siguientes requisitos funcionales:
+
+\noindent\textbf{RF-01:} Capturar tráfico en vivo desde una interfaz de red seleccionada por el usuario.\\
+\textbf{RF-02:} Cargar y analizar archivos de captura previamente guardados.\\
+\textbf{RF-03:} Clasificar el tráfico capturado por protocolo (ARP, DNS, HTTP, HTTPS, entre otros).\\
+\textbf{RF-04:} Mostrar las conversaciones entre pares de direcciones con su volumen de paquetes.\\
+\textbf{RF-05:} Detectar credenciales enviadas en texto plano en protocolos no cifrados.\\
+\textbf{RF-06:} Mantener una tabla de correspondencia entre direcciones IP y direcciones MAC observadas.\\
+\textbf{RF-07:} Detectar envenenamiento ARP identificando una misma IP asociada a varias MAC en poco tiempo.\\
+\textbf{RF-08:} Generar una alerta cuando se detecte un posible ataque man-in-the-middle en curso.\\
+\textbf{RF-09:} Identificar escaneos de puertos a partir de patrones de conexión sospechosos.\\
+\textbf{RF-10:} Mostrar estadísticas de tráfico en tiempo real en un panel gráfico.\\
+\textbf{RF-11:} Filtrar paquetes por dirección, protocolo o puerto desde la interfaz.\\
+\textbf{RF-12:} Registrar las alertas detectadas con marca de tiempo y detalle del evento.\\
+\textbf{RF-13:} Permitir exportar las capturas y las alertas para su revisión posterior.\\
+\textbf{RF-14:} Restringir el análisis a las redes internas de laboratorio declaradas por el usuario.\\
+\textbf{RF-15:} Mostrar una advertencia visible de que la captura de tráfico solo debe hacerse en redes propias y autorizadas.
+
+\subsection{Trazabilidad de los requisitos}
+
+La Tabla~\ref{tab:trazabilidad} relaciona cada requisito con el código que lo implementa y con las
+pruebas automáticas que lo verifican (sección~\ref{sec:pruebas}).
+
+{\small
+\begin{longtable}{>{\bfseries}p{1.2cm} >{\raggedright\arraybackslash}p{6.1cm} >{\raggedright\arraybackslash}p{6.6cm}}
+\caption{Trazabilidad entre requisitos, implementación y pruebas}\label{tab:trazabilidad}\\
+\toprule
+RF & Implementación & Pruebas automáticas \\
+\midrule
+\endfirsthead
+\toprule
+RF & Implementación & Pruebas automáticas \\
+\midrule
+\endhead
+RF-01 & \codigo{capture/sources.py}: \codigo{LiveSource}; \codigo{web/app.py}: \codigo{capture\_start}, \codigo{capture\_stop}, \codigo{panel\_port} & \path{test_capture_start_stop_with_fake_source}, \path{test_live_source_reports_thread_error}, \path{test_capture_rejected_without_privileges} \\
+RF-02 & \codigo{file\_source}, \codigo{pipeline.analyze\_file}, \codigo{app.upload} & \path{test_analyze_normal}, \path{test_all_samples_readable}, \path{test_upload_rejects_bad_files} \\
+RF-03 & \codigo{capture/packet.py}: \codigo{classify}, \codigo{normalize} & \path{test_classify}, \path{test_normalize_tcp_fields} \\
+RF-04 & \codigo{conversation\_key}, \codigo{Repository.update\_conversation} & \path{test_conversations_count_packets_and_bytes}, \path{test_conversation_key_numeric_order} \\
+RF-05 & \codigo{analyzers/credentials.py}: \codigo{CredentialDetector}, \codigo{mask} & \path{test_creds_pcap_detects_all}, \path{test_real_password_never_in_database} \\
+RF-06 & \codigo{ip\_mac\_pair}, \codigo{vendor}, \codigo{Repository.update\_ip\_mac} & \path{test_ip_mac_from_ip_and_arp}, \path{test_ip_mac_includes_vendor} \\
+RF-07 & \codigo{analyzers/arp\_spoof.py}: \codigo{ArpSpoofDetector} & \path{test_same_ip_two_macs_within_window}, \path{test_two_macs_outside_window_is_not_spoofing} \\
+RF-08 & \codigo{ArpSpoofDetector} (alertas MITM) & \path{test_gateway_conflict_is_critical_mitm}, \path{test_mac_claiming_several_ips_is_mitm} \\
+RF-09 & \codigo{analyzers/port\_scan.py}: \codigo{PortScanDetector} & \path{test_15_ports_in_10s_is_a_scan}, \path{test_14_ports_is_not_a_scan}, \path{test_open_ports_are_included_and_updated} \\
+RF-10 & \codigo{app.stats}, \codigo{Repository.packets\_per\_second}, gráficos de \codigo{app.js} & \path{test_refresh_every_2_seconds}, \path{test_panel_has_all_sections} \\
+RF-11 & \codigo{Repository.filter\_packets}, \codigo{app.packets} & \path{test_filter_packets}, \path{test_packets_filters}, \path{test_filter_is_parameterized} \\
+RF-12 & \codigo{Deduplicator}, \codigo{Repository.add\_alert} & \path{test_dedup_60_seconds_by_packet_time}, \path{test_exports_have_fecha_hora_and_src_ip} \\
+RF-13 & \codigo{app.export} (\codigo{alerts.csv}, \codigo{alerts.json}, \codigo{packets.csv}, \codigo{session.pcap}) & \path{test_export_alerts_csv_json}, \path{test_export_packets_csv}, \path{test_export_session_pcap_has_no_real_password} \\
+RF-14 & \codigo{scope.in\_scope}, \codigo{Pipeline.\_discard\_reason}, \codigo{Pipeline.\_is\_self\_traffic} & \path{test_pipeline_discards_out_of_scope}, \path{test_panel_own_traffic_is_discarded}, \path{test_capture_rejected_without_networks} \\
+RF-15 & \codigo{legal.WARNING}, aviso fijo de \codigo{index.html} & \path{test_index_served_with_fixed_warning_banner}, \path{test_capture_rejected_without_warning} \\
+\bottomrule
+\end{longtable}
+}
+
+% =====================================================================
+\section{Relación con los Ataques de Red de la Semana 6}
+
+La Semana 6 del curso (\emph{Ataques de Red Específicos I: Spoofing, Sniffing, Redirección de
+Tráfico y Ataques Man-in-the-Middle}) presenta los ataques que \proyecto{} debe observar.
+\proyecto{} es una herramienta \textbf{defensiva y pasiva}: escucha el tráfico sin enviar paquetes
+y busca en él las huellas que esos ataques dejan. La Tabla~\ref{tab:semana6} resume, tema por tema,
+qué detecta y qué queda fuera de su alcance.
+
+{\small
+\begin{longtable}{>{\raggedright\arraybackslash}p{3.3cm} >{\raggedright\arraybackslash}p{8.4cm} >{\raggedright\arraybackslash}p{2.2cm}}
+\caption{Cobertura de los temas de la Semana 6 en \proyecto{}}\label{tab:semana6}\\
+\toprule
+\textbf{Tema de la Semana 6} & \textbf{Qué hace \proyecto{}} & \textbf{Cobertura} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Tema de la Semana 6} & \textbf{Qué hace \proyecto{}} & \textbf{Cobertura} \\
+\midrule
+\endhead
+Sniffing pasivo & Es la base de la herramienta: captura y analiza el tráfico sin inyectar paquetes ni alterar el flujo de la red (RF-01, RF-02). Respeta la limitación indicada en clase: en redes conmutadas solo ve su propio segmento. & Implementado \\
+ARP spoofing (ARP poisoning) & Detecta una misma IP asociada a dos o más MAC en 30 segundos, tanto en respuestas ARP como en ARP gratuitos (\emph{Gratuitous ARP}), y lo muestra en la tabla IP--MAC (RF-06, RF-07). & Detecta \\
+MITM mediante ARP spoofing & Genera una alerta crítica cuando se envenena la entrada del \textbf{gateway} y cuando una misma MAC reclama varias IP, el indicador de red ``inconsistencias ARP'' visto en clase (RF-08). & Detecta \\
+Sniffing activo y sus herramientas (arpspoof, Ettercap, Bettercap) & El sniffing activo genera tráfico ARP falso; \proyecto{} detecta ese efecto, sea cual sea la herramienta usada. & Detecta el efecto \\
+Información capturable en tráfico no cifrado & Detecta credenciales en HTTP (Basic y formularios), FTP y POP3 y las guarda enmascaradas (RF-05). Telnet (23) y SMTP (25) se clasifican como protocolo, pero sus credenciales no se extraen. & Parcial \\
+Tráfico cifrado frente a texto plano & Clasifica HTTPS, SSH y los protocolos en texto plano (RF-03) y, ante credenciales expuestas, recomienda HTTPS, SFTP o POP3S. & Implementado \\
+SSL stripping & No detecta la degradación en sí, pero si un ataque degrada HTTPS a HTTP, las credenciales que viajan después en texto plano sí se detectan. & Indirecta \\
+Escaneo de puertos & Detecta 15 o más puertos distintos en 10 segundos e indica los abiertos (RF-09). Es reconocimiento previo a un ataque; se incluye por los requisitos del proyecto. & Detecta \\
+IP spoofing & No verifica la autenticidad de la IP de origen. & Fuera de alcance \\
+DNS spoofing (cache poisoning) & Clasifica el tráfico DNS, pero no compara respuestas para detectar envenenamiento. & Fuera de alcance \\
+Redirección: ICMP Redirect y BGP hijacking & Los mensajes ICMP se clasifican, pero no se analizan los Redirect; BGP ocurre entre sistemas autónomos de Internet, fuera de una red de laboratorio. & Fuera de alcance \\
+Detección de sniffers (ARP, DNS, latencia) & Requiere enviar paquetes de prueba a la red; \proyecto{} solo escucha por diseño. & Fuera de alcance \\
+\bottomrule
+\end{longtable}
+}
+
+Las recomendaciones que muestra el panel (``Qué hacer'') siguen las contramedidas vistas en la
+sesión: ante ARP spoofing, identificar y aislar el equipo atacante (en una red real, además,
+\emph{Dynamic ARP Inspection} en los switches o entradas ARP estáticas para el gateway); ante
+credenciales en texto plano, usar protocolos cifrados (HTTPS con HSTS, SFTP, SSH, POP3S).
+
+% =====================================================================
+\section{Diagramas del Sistema}
+
+Los siguientes diagramas representan la arquitectura, el funcionamiento y la estructura del
+sistema \proyecto{}.
+
+\subsection{Diagrama de Componentes}
+
+El diagrama de componentes muestra la estructura general del sistema organizada en capas
+(Figura~\ref{fig:componentes}).
+
+La \textbf{Capa de Presentación} es el panel web que se ejecuta en el navegador:
+\codigo{index.html} define la estructura, \codigo{app.js} consulta la API cada 2 segundos y dibuja
+los datos, Tailwind CSS aporta el estilo y Chart.js los gráficos.
+
+La \textbf{Capa de Aplicación} tiene dos puntos de entrada que comparten toda la lógica: el
+servidor Flask (\codigo{web/app.py}), que expone la API REST solo en \codigo{127.0.0.1}, y la
+interfaz de línea de comandos (\codigo{python -m netwatch}).
+
+La \textbf{Capa de Lógica de Negocio} contiene el \codigo{Pipeline}, el flujo común por el que
+pasan tanto la captura en vivo como los archivos: las fuentes de paquetes (\codigo{capture/}), los
+analizadores (\codigo{analyzers/}) y la configuración y el filtro de alcance (\codigo{scope.py},
+\codigo{config.py}).
+
+La \textbf{Capa de Datos} guarda sesiones, paquetes, conversaciones, la tabla IP--MAC, alertas y
+credenciales en SQLite mediante \codigo{Repository}, además de un archivo \codigo{.pcap} por sesión y
+la configuración en \codigo{settings.json}. Por último, Scapy y Npcap/libpcap leen el tráfico de la
+interfaz de red o de un archivo.
+
+\figura[width=0.95\textwidth]{d01_componentes.png}{Diagrama de Componentes del Sistema \proyecto{}}{fig:componentes}
+
+\subsection{Diagrama de Clases}
+
+El diagrama de clases presenta la estructura del sistema, mostrando las clases principales y sus
+relaciones.
+
+\subsubsection{Captura, flujo común y persistencia}
+
+\codigo{LiveSource} envuelve el \codigo{AsyncSniffer} de Scapy y entrega cada paquete capturado al
+método \codigo{handle()} del \codigo{Pipeline}; para archivos, \codigo{file\_source()} devuelve un
+\codigo{PcapReader} que se recorre con el mismo método. El \codigo{Pipeline} convierte cada paquete
+en un \codigo{PacketInfo} (una estructura simple con hora, direcciones, puertos, protocolo y carga
+útil) mediante \codigo{normalize()}, decide si está dentro del alcance, lo pasa por los analizadores
+y lo persiste con \codigo{Repository}. \codigo{CaptureState} guarda la captura en vivo activa del
+servidor web (Figura~\ref{fig:clases1}).
+
+\begin{landscape}
+\figura[width=\linewidth,height=0.9\textheight]{d02_clases_captura.png}{Diagrama de Clases - Parte 1: captura, flujo común y persistencia}{fig:clases1}
+\end{landscape}
+
+\subsubsection{Analizadores y alertas}
+
+Los tres detectores reciben un \codigo{PacketInfo} y devuelven resultados:
+\codigo{ArpSpoofDetector} y \codigo{PortScanDetector} devuelven objetos \codigo{Alert}, y
+\codigo{CredentialDetector} devuelve objetos \codigo{Credential} que se convierten en alerta con
+\codigo{to\_alert()}. \codigo{PortScanDetector} mantiene un \codigo{\_Pair} por cada par
+origen--destino con los puertos recientes, los puertos abiertos y la alerta activa. El
+\codigo{Deduplicator} evita registrar la misma alerta más de una vez cada 60 segundos
+(Figura~\ref{fig:clases2}).
+
+\figura[width=0.85\textwidth]{d03_clases_analizadores.png}{Diagrama de Clases - Parte 2: analizadores y alertas}{fig:clases2}
+
+\subsection{Diagramas de Flujo}
+
+Los diagramas de flujo describen paso a paso las funcionalidades principales del sistema.
+
+\subsubsection{Flujo: procesamiento de un paquete}
+
+Cada paquete, venga de la interfaz de red o de un archivo, sigue el mismo camino
+(Figura~\ref{fig:flujo-pipeline}). Primero se normaliza y se comprueba su alcance: se descartan los
+paquetes IPv6, los que no tienen dirección IP, el tráfico del propio panel (la comunicación por
+\emph{loopback} entre el navegador y el puerto en el que se sirve \proyecto{}) y los que no
+pertenecen a ninguna subred declarada (RF-14), contando el motivo. Los paquetes válidos se cuentan por protocolo y pasan por los tres
+detectores. Las alertas se deduplican y se guardan con su hora y detalle; las credenciales se
+guardan ya enmascaradas. El paquete se escribe en el \codigo{.pcap} de la sesión (sin su contenido
+si llevaba credenciales) y se actualizan las tablas de paquetes, conversaciones e IP--MAC.
+
+\figura[height=0.62\textheight]{d04_flujo_pipeline.png}{Diagrama de Flujo: procesamiento de un paquete en el Pipeline}{fig:flujo-pipeline}
+
+\subsubsection{Flujo: detección de ARP spoofing y MITM}
+
+El detector solo usa paquetes ARP, porque el par IP/MAC del emisor es lo que falsifica un
+envenenamiento ARP (Figura~\ref{fig:flujo-arp}). Para cada paquete registra qué MAC dijo tener cada
+IP y qué IP reclamó cada MAC, usando la hora del propio paquete, y olvida las asociaciones de más
+de 30 segundos. Si una IP aparece con dos o más MAC se genera \codigo{ARP\_SPOOFING} (severidad
+alta); si además esa IP es el gateway declarado, se genera \codigo{MITM} crítica. También se genera
+\codigo{MITM} crítica cuando una misma MAC reclama dos o más IP, que es el comportamiento de un
+atacante que se coloca entre dos equipos.
+
+\figura[height=0.72\textheight]{d05_flujo_arp.png}{Diagrama de Flujo: detección de ARP spoofing y MITM}{fig:flujo-arp}
+
+\subsubsection{Flujo: detección de escaneo de puertos}
+
+El detector observa los segmentos TCP con el flag SYN (intentos de conexión) por cada par
+origen--destino (Figura~\ref{fig:flujo-scan}). Mantiene una ventana deslizante de 10 segundos con
+los puertos destino distintos; al llegar a 15 genera \codigo{PORT\_SCAN}. Mientras la alerta está
+activa (60 segundos) no crea otra: añade los puertos nuevos a su detalle. Las respuestas SYN/ACK
+del equipo escaneado marcan los puertos que están abiertos.
+
+\figura[height=0.58\textheight]{d06_flujo_portscan.png}{Diagrama de Flujo: detección de escaneo de puertos}{fig:flujo-scan}
+
+\subsubsection{Flujo: detección de credenciales en texto plano}
+
+Para FTP (puerto 21) y POP3 (puerto 110) el detector recuerda el comando \codigo{USER} de cada
+conexión y, al ver \codigo{PASS}, genera la credencial. En HTTP reconoce la cabecera
+\codigo{Authorization: Basic} (decodificando el Base64) y los formularios \codigo{POST} con un campo
+de contraseña. En todos los casos la contraseña se enmascara en el momento de detectarla, de modo
+que el valor real nunca sale del analizador (Figura~\ref{fig:flujo-creds}).
+
+\figura[height=0.58\textheight]{d07_flujo_credenciales.png}{Diagrama de Flujo: detección de credenciales en texto plano}{fig:flujo-creds}
+
+\subsection{Diagramas de Secuencia}
+
+Los diagramas de secuencia muestran la interacción temporal entre los componentes del sistema.
+
+\subsubsection{Secuencia: análisis de un archivo .pcap}
+
+El usuario elige un archivo con \textbf{Cargar .PCAP} y el panel lo envía a
+\codigo{POST /api/upload} (Figura~\ref{fig:sec-pcap}). El backend valida la extensión y que haya
+subredes declaradas, guarda el archivo con un nombre aleatorio y llama a \codigo{analyze\_file()},
+que crea una sesión y pasa cada paquete por el \codigo{Pipeline}. Al terminar se cierra la sesión,
+se borra el archivo temporal y se devuelve un resumen. El panel refresca entonces todos los datos
+desde la API.
+
+\begin{landscape}
+\figura[width=\linewidth,height=0.9\textheight]{d08_secuencia_pcap.png}{Diagrama de Secuencia: análisis de un archivo .pcap}{fig:sec-pcap}
+\end{landscape}
+
+\subsubsection{Secuencia: captura en vivo}
+
+Al pulsar \textbf{Iniciar captura}, el backend comprueba que el aviso esté aceptado, que haya
+subredes declaradas, que la interfaz exista y que haya privilegios de captura
+(Figura~\ref{fig:sec-vivo}). Después crea la sesión y el \codigo{Pipeline}, al que indica el
+puerto en el que se sirve el panel para que descarte su propio tráfico, y arranca
+\codigo{LiveSource}, cuyo
+\codigo{AsyncSniffer} se ejecuta en un hilo propio y solo escucha. Cada paquete pasa por el
+\codigo{Pipeline} y se guarda en lotes (cada 200 paquetes o cada segundo), mientras el panel
+consulta la API cada 2 segundos para mostrar los contadores en vivo. Al pulsar \textbf{Detener} se
+para el hilo, se cierra la sesión y se devuelve el resumen.
+
+\begin{landscape}
+\figura[width=\linewidth,height=0.9\textheight]{d09_secuencia_vivo.png}{Diagrama de Secuencia: captura en vivo}{fig:sec-vivo}
+\end{landscape}
+
+% =====================================================================
+\section{Base de Datos}
+
+\proyecto{} almacena la información en una base de datos SQLite ubicada en
+\codigo{data/netwatch.db}, que se crea automáticamente la primera vez que se usa el sistema. El
+acceso se realiza únicamente a través de la clase \codigo{Repository}
+(\codigo{db/repository.py}), que crea el esquema, actualiza las bases creadas por versiones
+anteriores sin perder datos y ejecuta todas las consultas con parámetros. La configuración del
+usuario (subredes, gateway y aceptación del aviso) no forma parte de la base de datos: se guarda en
+\codigo{data/settings.json}.
+
+\subsection{Diagrama Entidad-Relación}
+
+La base de datos tiene seis tablas (Figura~\ref{fig:er}). La entidad central es
+\codigo{sessions}: cada análisis de un archivo \codigo{.pcap} o cada captura en vivo crea una
+sesión, y todas las demás tablas se relacionan con ella mediante el campo \codigo{session\_id}
+con una relación de \textbf{uno a muchos} (una sesión tiene cero o más paquetes, conversaciones,
+asociaciones IP--MAC, alertas y credenciales). Las tablas \codigo{conversations} e \codigo{ip\_mac}
+usan una clave primaria compuesta que incluye \codigo{session\_id}, de modo que cada par de
+direcciones o cada asociación IP--MAC aparece una sola vez por sesión y se actualiza (contadores y
+horas) en lugar de duplicarse.
+
+\figura[width=\textwidth]{d10_entidad_relacion.png}{Diagrama Entidad-Relación de la base de datos de \proyecto{}}{fig:er}
+
+\subsection{Diccionario de Datos}
+
+Las tablas siguientes describen cada campo. Las fechas y horas se guardan como número real
+(\codigo{REAL}) en segundos desde el 1 de enero de 1970 (formato \emph{Unix epoch}); las alertas,
+paquetes y credenciales usan la hora en que se capturó el paquete, no la hora del análisis.
+\textbf{PK} indica clave primaria; \textbf{FK}, clave foránea; \textbf{NN}, campo obligatorio
+(\codigo{NOT NULL}).
+
+\newcolumntype{C}{>{\ttfamily}p{2.6cm}}
+\newcommand{\cabecera}{\toprule \textrm{\textbf{Campo}} & \textbf{Tipo} & \textbf{Restricciones} & \textbf{Descripción} \\ \midrule}
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\textwidth}{C l >{\raggedright\arraybackslash}p{3.2cm} X}
+\cabecera
+id & INTEGER & PK (autoincremental) & Identificador de la sesión. \\
+source & TEXT & NN & Origen de los datos: \texttt{file} (archivo \texttt{.pcap}) o \texttt{live} (captura en vivo). \\
+name & TEXT & NN & Nombre del archivo analizado o de la interfaz capturada. \\
+created\_at & REAL & NN & Fecha y hora de inicio del análisis o de la captura. \\
+ended\_at & REAL & & Fecha y hora de fin; vacío mientras la captura está en curso. \\
+total & INTEGER & Por defecto 0 & Paquetes recibidos en total. \\
+discarded & INTEGER & Por defecto 0 & Paquetes descartados: IPv6, sin IP, tráfico del propio panel o fuera de las subredes declaradas. \\
+\bottomrule
+\end{tabularx}
+\caption{Diccionario de datos: tabla \texttt{sessions} (sesiones de análisis o captura)}
+\end{table}
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\textwidth}{C l >{\raggedright\arraybackslash}p{3.2cm} X}
+\cabecera
+id & INTEGER & PK (autoincremental) & Identificador del paquete. \\
+session\_id & INTEGER & FK $\rightarrow$ \texttt{sessions.id}, NN, índice & Sesión a la que pertenece. \\
+ts & REAL & NN & Hora de captura del paquete. \\
+protocol & TEXT & NN & Protocolo clasificado: ARP, DNS, HTTP, HTTPS, FTP, SSH, POP3, ICMP, TCP, UDP, etc. \\
+src\_mac & TEXT & & Dirección MAC de origen. \\
+dst\_mac & TEXT & & Dirección MAC de destino. \\
+src\_ip & TEXT & & IP de origen (en ARP, la IP que el emisor dice tener). \\
+dst\_ip & TEXT & & IP de destino (en ARP, la IP por la que se pregunta o responde). \\
+sport & INTEGER & & Puerto de origen (solo TCP y UDP). \\
+dport & INTEGER & & Puerto de destino (solo TCP y UDP). \\
+length & INTEGER & & Tamaño del paquete en bytes. \\
+tcp\_flags & TEXT & & Flags TCP, por ejemplo \texttt{S} (SYN) o \texttt{SA} (SYN/ACK); vacío si no es TCP. \\
+\bottomrule
+\end{tabularx}
+\caption{Diccionario de datos: tabla \texttt{packets} (paquetes analizados, sin su contenido; se conservan los 50\,000 más recientes)}
+\end{table}
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\textwidth}{C l >{\raggedright\arraybackslash}p{3.2cm} X}
+\cabecera
+session\_id & INTEGER & PK, FK $\rightarrow$ \texttt{sessions.id}, NN & Sesión a la que pertenece. \\
+ip\_a & TEXT & PK, NN & Dirección IP menor del par (orden numérico). \\
+ip\_b & TEXT & PK, NN & Dirección IP mayor del par. \\
+packets & INTEGER & Por defecto 0 & Paquetes intercambiados entre ambas direcciones. \\
+bytes & INTEGER & Por defecto 0 & Bytes intercambiados. \\
+first\_ts & REAL & & Hora del primer paquete de la conversación. \\
+last\_ts & REAL & & Hora del último paquete de la conversación. \\
+\bottomrule
+\end{tabularx}
+\caption{Diccionario de datos: tabla \texttt{conversations} (volumen por par de direcciones)}
+\end{table}
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\textwidth}{C l >{\raggedright\arraybackslash}p{3.2cm} X}
+\cabecera
+session\_id & INTEGER & PK, FK $\rightarrow$ \texttt{sessions.id}, NN & Sesión a la que pertenece. \\
+ip & TEXT & PK, NN & Dirección IP observada dentro de las subredes declaradas. \\
+mac & TEXT & PK, NN & Dirección MAC asociada a esa IP (en minúsculas). \\
+first\_seen & REAL & & Primera vez que se vio la asociación. \\
+last\_seen & REAL & & Última vez que se vio la asociación. \\
+\bottomrule
+\end{tabularx}
+\caption{Diccionario de datos: tabla \texttt{ip\_mac} (correspondencia IP--MAC). Una IP con dos filas indica un posible ARP spoofing}
+\end{table}
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\textwidth}{C l >{\raggedright\arraybackslash}p{3.2cm} X}
+\cabecera
+id & INTEGER & PK (autoincremental) & Identificador de la alerta. \\
+session\_id & INTEGER & FK $\rightarrow$ \texttt{sessions.id}, NN & Sesión en la que se detectó. \\
+ts & REAL & NN & Hora del paquete que originó la alerta. \\
+type & TEXT & NN & Tipo: \texttt{ARP\_SPOOFING}, \texttt{MITM}, \texttt{PORT\_SCAN} o \texttt{CLEARTEXT\_CREDENTIALS}. \\
+severity & TEXT & NN & Severidad: \texttt{alta} o \texttt{crítica}. \\
+detail & TEXT & NN & Detalle técnico del evento. En un escaneo se actualiza con los puertos nuevos mientras la alerta está activa. \\
+src\_ip & TEXT & & IP de origen o atacante. \\
+dst\_ip & TEXT & & IP de destino o víctima. \\
+src\_mac & TEXT & & MAC de origen; en los ataques ARP identifica al atacante. \\
+\bottomrule
+\end{tabularx}
+\caption{Diccionario de datos: tabla \texttt{alerts} (registro de alertas)}
+\end{table}
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\textwidth}{C l >{\raggedright\arraybackslash}p{3.2cm} X}
+\cabecera
+id & INTEGER & PK (autoincremental) & Identificador de la credencial. \\
+session\_id & INTEGER & FK $\rightarrow$ \texttt{sessions.id}, NN & Sesión en la que se detectó. \\
+ts & REAL & NN & Hora del paquete que contenía la credencial. \\
+protocol & TEXT & NN & Protocolo: \texttt{FTP}, \texttt{POP3}, \texttt{HTTP Basic} o \texttt{HTTP POST}. \\
+src\_ip & TEXT & & IP del equipo que envió la credencial. \\
+dst\_ip & TEXT & & IP del servidor de destino. \\
+dport & INTEGER & & Puerto del servicio de destino. \\
+username & TEXT & & Usuario; vacío si no se observó (por ejemplo, un \texttt{PASS} sin \texttt{USER} previo). \\
+password\_masked & TEXT & & Contraseña enmascarada: solo el primer y el último carácter (\texttt{S********3}). La contraseña real nunca se guarda. \\
+\bottomrule
+\end{tabularx}
+\caption{Diccionario de datos: tabla \texttt{credentials} (credenciales en texto plano)}
+\end{table}
+
+% =====================================================================
+\section{Implementación}
+
+\subsection{Estructura del Proyecto}
+
+El proyecto \proyecto{} está organizado en una estructura modular que separa claramente las
+responsabilidades:
+
+\begin{lstlisting}[style=arbol]
+ciberseguridad-final/
+  requirements.txt          # Dependencias (scapy, flask, pytest)
+  netwatch/
+    __main__.py             # CLI: interfaces, config, analyze, capture, db, web
+    config.py               # Redes de laboratorio, gateway y aviso (settings.json)
+    scope.py                # Validacion CIDR y filtro de alcance in_scope()
+    legal.py                # Texto del aviso legal
+    pipeline.py             # Flujo comun: normalizar, filtrar, analizar, guardar
+    capture/
+      packet.py             # PacketInfo, normalize() y classify()
+      sources.py            # LiveSource, file_source() y privilegios de captura
+    analyzers/
+      arp_spoof.py          # ArpSpoofDetector: ARP spoofing y MITM
+      port_scan.py          # PortScanDetector: escaneo de puertos
+      credentials.py        # CredentialDetector y mask()
+      conversations.py      # conversation_key()
+      ip_mac.py             # ip_mac_pair() y vendor() (fabricante OUI)
+      alerts.py             # Alert y Deduplicator
+    db/
+      repository.py         # Repository: esquema SQLite y consultas
+    web/
+      app.py                # API Flask, seguridad y exportaciones
+      static/
+        index.html          # Estructura del panel
+        app.js              # Logica del panel
+        style.css           # Estilos complementarios
+        chart.umd.min.js    # Copia local de Chart.js (respaldo)
+        img/                # Fotografia del encabezado del panel
+  samples/                  # Capturas de ejemplo .pcap
+  scripts/gen_samples.py    # Genera las capturas de ejemplo (sin enviar nada)
+  tests/                    # 112 pruebas automaticas (pytest)
+  data/                     # BD, sesiones y configuracion (se crea al usar)
+\end{lstlisting}
+
+\subsection{API REST}
+
+El panel se comunica con el backend mediante los siguientes servicios, todos en
+\url{http://127.0.0.1:5000}:
+
+{\small
+\begin{longtable}{>{\ttfamily}p{1.45cm} >{\ttfamily}p{4.1cm} p{8.25cm}}
+\caption{Servicios de la API REST}\\
+\toprule
+\textrm{\textbf{Método}} & \textrm{\textbf{Ruta}} & \textbf{Función} \\
+\midrule
+\endfirsthead
+\toprule
+\textrm{\textbf{Método}} & \textrm{\textbf{Ruta}} & \textbf{Función} \\
+\midrule
+\endhead
+GET & /api/status & Aviso legal, privilegios, redes, estado de la captura y sesiones. \\
+GET & /api/interfaces & Interfaces de red, marcando las que pertenecen al laboratorio. \\
+GET, POST & /api/settings & Leer o guardar subredes, gateway y aceptación del aviso. \\
+POST & /api/capture/start & Iniciar la captura en vivo en la interfaz indicada (RF-01). \\
+POST & /api/capture/stop & Detener la captura y devolver el resumen. \\
+POST & /api/upload & Subir y analizar un archivo de captura (RF-02). \\
+GET & /api/stats & Protocolos, paquetes por segundo y contadores (RF-03, RF-10). \\
+GET & /api/conversations & Conversaciones ordenadas por volumen (RF-04). \\
+GET & /api/ip-mac & Tabla IP--MAC con el fabricante de cada MAC (RF-06). \\
+GET & /api/alerts & Alertas con hora, tipo, severidad, origen, destino y detalle (RF-12). \\
+GET & /api/credentials & Credenciales detectadas, con la contraseña enmascarada (RF-05). \\
+GET & /api/packets & Paquetes filtrados por \texttt{ip}, \texttt{protocol} y \texttt{port} (RF-11). \\
+GET & /api/export/<tipo> & Descarga \texttt{alerts.csv}, \texttt{alerts.json}, \texttt{packets.csv} o \texttt{session.pcap} (RF-13). \\
+\bottomrule
+\end{longtable}
+}
+
+\subsection{Fragmentos de Código Relevantes}
+
+\subsubsection{Clasificación por protocolo}
+
+La clasificación usa primero las capas del paquete (ARP, DNS) y después los puertos conocidos;
+si no reconoce el servicio, indica el transporte (TCP o UDP):
+
+\begin{lstlisting}[language=Python]
+def classify(pkt) -> str:
+    if pkt.haslayer(ARP):
+        return "ARP"
+    if pkt.haslayer(DNS):
+        return "DNS"
+    l4 = pkt.getlayer(TCP) or pkt.getlayer(UDP)
+    if l4 is not None:
+        for port in (l4.dport, l4.sport):
+            if port in PORT_PROTOCOLS:
+                return PORT_PROTOCOLS[port]
+        return "TCP" if pkt.haslayer(TCP) else "UDP"
+    if pkt.haslayer(ICMP):
+        return "ICMP"
+    if pkt.haslayer(IP):
+        return "IP"
+    return "OTHER"
+\end{lstlisting}
+
+\subsubsection{Filtro de alcance}
+
+Solo se analizan los paquetes cuyo origen o destino pertenece a una subred declarada; el resto se
+descarta indicando el motivo. También se descarta el tráfico entre el navegador y el propio panel:
+en una captura sobre \emph{loopback}, las consultas que el panel hace a la API cada 2 segundos
+aparecerían como tráfico del laboratorio.
+
+\begin{lstlisting}[language=Python]
+def in_scope(ip: str | None, networks: list[str]) -> bool:
+    """True if ip belongs to any of the declared networks."""
+    if not ip or not networks:
+        return False
+    try:
+        addr = ipaddress.ip_address(ip)
+    except ValueError:
+        return False
+    return any(addr in ipaddress.ip_network(n, strict=False) for n in networks)
+
+def _is_self_traffic(self, info: PacketInfo) -> bool:
+    if not self.self_port or self.self_port not in (info.sport, info.dport):
+        return False
+    return all(_is_loopback(ip) for ip in (info.src_ip, info.dst_ip))
+
+def _discard_reason(self, raw_pkt, info: PacketInfo) -> str | None:
+    if raw_pkt.haslayer(IPv6):
+        return DISCARD_IPV6
+    if info.src_ip is None and info.dst_ip is None:
+        return DISCARD_NO_IP
+    if self._is_self_traffic(info):
+        return DISCARD_SELF
+    if not (in_scope(info.src_ip, self.networks) or in_scope(info.dst_ip, self.networks)):
+        return DISCARD_OUT_OF_SCOPE
+    return None
+\end{lstlisting}
+
+\subsubsection{Detección de ARP spoofing y MITM}
+
+\begin{lstlisting}[language=Python]
+def process(self, info: PacketInfo) -> list[Alert]:
+    """Only ARP packets are used: the sender IP/MAC pair is what ARP poisoning forges."""
+    if info.protocol != "ARP" or not info.src_ip or not info.src_mac or info.src_ip == "0.0.0.0":
+        return []
+    ip, mac, ts = info.src_ip, info.src_mac.lower(), info.ts
+    self.ip_macs[ip][mac] = ts
+    self.mac_ips[mac][ip] = ts
+    macs = self._recent(self.ip_macs[ip], ts)
+    ips = self._recent(self.mac_ips[mac], ts)
+
+    who = {"src_ip": ip, "dst_ip": info.dst_ip, "src_mac": mac}
+    alerts = []
+    if len(macs) >= 2:
+        alerts.append(Alert(ts, "ARP_SPOOFING", SEVERITY_HIGH, ip,
+                            f"La IP {ip} aparece con {len(macs)} MAC distintas en "
+                            f"{self.window:g} s: {', '.join(macs)}", **who))
+        if ip == self.gateway:
+            alerts.append(Alert(ts, "MITM", SEVERITY_CRITICAL, f"gateway:{ip}",
+                                f"Posible MITM: conflicto ARP sobre el gateway {ip} "
+                                f"(MAC: {', '.join(macs)}). Última MAC: {mac}", **who))
+    if len(ips) >= 2:
+        alerts.append(Alert(ts, "MITM", SEVERITY_CRITICAL, f"mac:{mac}",
+                            f"Posible MITM: la MAC {mac} reclama {len(ips)} IPs en "
+                            f"{self.window:g} s: {', '.join(ips)}", **who))
+    return alerts
+\end{lstlisting}
+
+\subsubsection{Detección de escaneo de puertos}
+
+\begin{lstlisting}[language=Python]
+def process(self, info: PacketInfo) -> list[Alert]:
+    """Return a new PORT_SCAN alert, or the active one with its detail updated."""
+    flags = info.tcp_flags
+    if "S" not in flags or info.dport is None or not info.src_ip or not info.dst_ip:
+        return []
+    ts = info.ts
+
+    if "A" in flags:  # SYN/ACK: the server answered, so the port is open
+        pair = self.pairs.get((info.dst_ip, info.src_ip))
+        if pair is None or info.sport in pair.open:
+            return []
+        pair.open.add(info.sport)
+        return self._update(info.dst_ip, info.src_ip, pair, ts)
+
+    pair = self._pair(info.src_ip, info.dst_ip)
+    pair.recent[info.dport] = ts
+    for port in [p for p, last in pair.recent.items() if ts - last > self.window]:
+        del pair.recent[port]
+
+    if pair.alert and ts - pair.alert.ts < DEDUP_SECONDS:
+        if info.dport in pair.scanned:
+            return []
+        pair.scanned.add(info.dport)
+        return self._update(info.src_ip, info.dst_ip, pair, ts)
+
+    if len(pair.recent) >= self.threshold:
+        pair.scanned = set(pair.recent)
+        pair.alert = Alert(ts, "PORT_SCAN", SEVERITY_HIGH, f"{info.src_ip}->{info.dst_ip}",
+                           self._detail(info.src_ip, info.dst_ip, pair), src_ip=info.src_ip,
+                           dst_ip=info.dst_ip, src_mac=info.src_mac)
+        return [pair.alert]
+    return []
+\end{lstlisting}
+
+\subsubsection{Credenciales FTP/POP3 y enmascarado}
+
+\begin{lstlisting}[language=Python]
+def mask(password: str) -> str:
+    """Keep only the first and last character: 'Secreto123' -> 'S********3'."""
+    if len(password) <= 2:
+        return "*" * len(password)
+    return password[0] + "*" * (len(password) - 2) + password[-1]
+
+def _user_pass(self, info: PacketInfo) -> list[Credential]:
+    stream = (info.src_ip, info.sport, info.dst_ip, info.dport)
+    line = info.payload.decode("latin-1").strip()
+    command, _, arg = line.partition(" ")
+    if command.upper() == "USER":
+        self._pending_user[stream] = arg.strip()
+    elif command.upper() == "PASS" and arg:
+        user = self._pending_user.pop(stream, None)
+        return [self._found(info, USER_PASS_PORTS[info.dport], user, arg.strip())]
+    return []
+\end{lstlisting}
+
+\subsubsection{Acceso solo local al panel}
+
+\begin{lstlisting}[language=Python]
+@app.before_request
+def local_only():
+    if request.host.split(":")[0] not in LOCAL_HOSTS:
+        return _error("Solo se permite acceso local.", 403)
+    origin = request.headers.get("Origin")
+    if request.method == "POST" and origin and urlparse(origin).hostname not in LOCAL_HOSTS:
+        return _error("Origen no permitido.", 403)
+    return None
+\end{lstlisting}
+
+\subsection{Medidas de seguridad del propio sistema}
+
+Al tratarse de una herramienta que procesa tráfico potencialmente malicioso y datos sensibles,
+\proyecto{} incorpora las siguientes protecciones:
+
+\begin{itemize}[itemsep=2pt]
+  \item \textbf{Solo escucha}: el código no utiliza ninguna función de Scapy que envíe paquetes
+        (\codigo{send}, \codigo{sendp}, \codigo{sr}, \codigo{srp}).
+  \item \textbf{Alcance limitado}: solo se analizan las subredes declaradas, se descarta el tráfico
+        del propio panel y la captura exige aceptar el aviso legal (RF-14, RF-15).
+  \item \textbf{Acceso local}: el servidor escucha en \codigo{127.0.0.1}, rechaza peticiones con un
+        \codigo{Host} distinto y los \codigo{POST} de otros orígenes (protección frente a
+        \emph{DNS rebinding} y CSRF).
+  \item \textbf{Cabeceras de seguridad}: política CSP que solo permite scripts propios y los dos
+        archivos exactos del CDN, verificados con hash SRI; sin scripts en línea;
+        \codigo{X-Content-Type-Options: nosniff}, \codigo{Referrer-Policy: no-referrer} y
+        \codigo{frame-ancestors 'none'}.
+  \item \textbf{Sin XSS desde el tráfico}: el panel escribe los datos de red con
+        \codigo{textContent}, nunca como HTML, por lo que un paquete manipulado no puede inyectar
+        código en el navegador.
+  \item \textbf{SQL parametrizado}: todas las consultas usan parámetros, incluidos los filtros
+        (RF-11).
+  \item \textbf{Protección de credenciales}: la contraseña se enmascara al detectarla; los
+        paquetes con credenciales se guardan en el \codigo{.pcap} de la sesión sin su carga útil, y
+        el archivo subido se borra tras el análisis.
+  \item \textbf{Subida de archivos}: extensión validada, nombre aleatorio (nunca el del cliente) y
+        tamaño máximo de 100 MB.
+  \item \textbf{Exportación CSV}: se neutraliza la inyección de fórmulas en hojas de cálculo.
+\end{itemize}
+
+% =====================================================================
+\section{Interfaz de Usuario}
+
+El panel web de \proyecto{} es una aplicación de una sola página con estilo oscuro de centro de
+operaciones de seguridad (SOC): fondo azul pizarra, acento dorado, títulos con tipografía serif
+(Literata) y una fotografía de una sala de monitoreo en el encabezado. La página se organiza en
+tres secciones ---\textbf{Resumen}, \textbf{Tráfico} y \textbf{Análisis}---, accesibles desde la
+barra superior. Se actualiza automáticamente cada 2 segundos y está pensado también para personas
+sin formación técnica: incluye un resumen en lenguaje sencillo, una guía de tres pasos para empezar
+y botones de ayuda ``?'' con definiciones.
+
+\subsection{Vista general}
+
+En la parte superior se encuentran el aviso de uso autorizado (fijo), la barra superior (accesos a
+las secciones, estado de la captura y exportación) y la zona de control sobre la fotografía
+(subredes, gateway, interfaz, captura, carga de archivos y la guía de inicio, cuyos pasos se marcan
+al completarse). Debajo está el resumen de la sesión: el \textbf{estado de la red} en palabras
+sencillas, con un bloque por hallazgo y su recomendación, y cuatro indicadores principales
+(Figura~\ref{fig:ui-general}). La figura muestra una sesión con todos los ataques de ejemplo
+combinados en un solo archivo.
+
+\figura{u01_vista_general.png}{Vista general del panel con una sesión que contiene varios ataques}{fig:ui-general}
+
+\subsection{Estadísticas en tiempo real}
+
+En la sección \textbf{Tráfico}, el gráfico de líneas muestra los paquetes por segundo del último
+minuto, sin suavizado para que los picos se vean con su valor exacto, y el gráfico de anillo la
+distribución por protocolo, con una leyenda que indica nombre, porcentaje y cantidad; en ``Otros''
+se detallan los protocolos agrupados (Figura~\ref{fig:ui-graficos}).
+
+\figura{u02_graficos.png}{Gráficos de tráfico en tiempo real y distribución de protocolos}{fig:ui-graficos}
+
+\subsection{Tráfico y filtros}
+
+La sección \textbf{Análisis detallado} reúne cinco pestañas. La de tráfico lista los paquetes con su
+hora exacta, direcciones, protocolo, puertos, longitud e información de los flags TCP o de las MAC
+en ARP. Muestra 25 paquetes de inicio y el botón \textbf{Mostrar 25 más} añade otros tantos (hasta
+200), de modo que la tabla no necesita una barra de desplazamiento propia. Permite filtrar por IP,
+protocolo y puerto, y exportar la vista actual a CSV (Figura~\ref{fig:ui-paquetes}).
+
+\figura{u03_tab_packets.png}{Pestaña de tráfico con filtros}{fig:ui-paquetes}
+
+\subsection{Tabla IP--MAC}
+
+La pestaña \textbf{IP y MAC} muestra cada IP con su MAC, el fabricante según el OUI y la última vez
+que se vio. Las IP con varias MAC se resaltan en rojo con la etiqueta \textbf{POSIBLE ARP SPOOFING};
+una MAC que aparece con varias IP se marca como \textbf{MAC EN VARIAS IPs}, y el resto como
+\textbf{NORMAL} (Figura~\ref{fig:ui-ipmac}).
+
+\figura{u04_tab_ipmac.png}{Tabla de correspondencia IP--MAC con conflictos ARP}{fig:ui-ipmac}
+
+\subsection{Conversaciones}
+
+Agrupa el tráfico por pares de direcciones y muestra paquetes, bytes y una barra con el porcentaje
+del tráfico total (Figura~\ref{fig:ui-conv}).
+
+\figura{u05_tab_conversations.png}{Conversaciones entre pares de direcciones}{fig:ui-conv}
+
+\subsection{Registro de alertas}
+
+Cada alerta tiene un identificador, la marca de tiempo exacta, el tipo, la severidad, el origen o
+atacante (IP y MAC), el destino o víctima, una explicación en lenguaje sencillo y el detalle
+técnico. Se pueden filtrar por tipo y exportar como CSV o JSON (Figura~\ref{fig:ui-alertas}).
+
+\figura{u06_tab_alerts.png}{Registro de alertas}{fig:ui-alertas}
+
+\subsection{Credenciales en texto plano}
+
+Lista las credenciales detectadas con su protocolo, origen y destino. La contraseña aparece oculta
+y el botón del ojo muestra su versión enmascarada (Figura~\ref{fig:ui-creds}).
+
+\figura{u07_tab_credentials.png}{Credenciales detectadas en texto plano}{fig:ui-creds}
+
+\subsection{Diseño adaptable}
+
+La interfaz se adapta a pantallas pequeñas: los controles y tarjetas se apilan y las tablas se
+desplazan horizontalmente dentro de su recuadro (Figura~\ref{fig:ui-movil}).
+
+\figura[height=0.62\textheight]{u08_movil.png}{Panel en la pantalla de un teléfono móvil}{fig:ui-movil}
+
+% =====================================================================
+\section{Pruebas y Verificación}\label{sec:pruebas}
+
+\subsection{Pruebas automáticas}
+
+El proyecto incluye 112 pruebas automáticas con pytest. Se ejecutan con
+\codigo{python -m pytest -q} y todas pasan (Figura~\ref{fig:pytest}).
+
+\begin{table}[H]
+\centering
+\begin{tabularx}{\textwidth}{>{\ttfamily}l r X}
+\toprule
+\textrm{\textbf{Archivo}} & \textbf{Pruebas} & \textbf{Qué verifica} \\
+\midrule
+test\_capture.py & 19 & Normalización, clasificación, fuentes de paquetes y motivos de descarte, incluido el tráfico del propio panel. \\
+test\_scope.py & 12 & Validación de redes CIDR y filtro de alcance. \\
+test\_db.py & 7 & Esquema, límite de filas, filtros y consultas parametrizadas. \\
+test\_analyzers.py & 8 & Conversaciones y tabla IP--MAC. \\
+test\_arp\_spoof.py & 11 & ARP spoofing, MITM, ventana de 30 s y deduplicación. \\
+test\_port\_scan.py & 10 & Umbral de 15 puertos, ventana de 10 s y puertos abiertos. \\
+test\_credentials.py & 11 & FTP, POP3, HTTP Basic, formularios POST y enmascarado. \\
+test\_web.py & 25 & API, captura, subida, filtros, exportaciones y protecciones de seguridad. \\
+test\_panel.py & 9 & Aviso fijo, secciones del panel, CDN con SRI, sin scripts en línea ni \texttt{innerHTML}. \\
+\midrule
+\textrm{\textbf{Total}} & \textbf{112} & \\
+\bottomrule
+\end{tabularx}
+\caption{Pruebas automáticas por archivo}
+\end{table}
+
+\figura[width=0.8\textwidth]{t10_pytest.png}{Resultado de las pruebas automáticas}{fig:pytest}
+
+\subsection{Verificación de extremo a extremo}
+
+Además de las pruebas unitarias, se verificaron los 15 requisitos contra el servidor real (API HTTP
+y panel en el navegador) en Windows 11, con Python 3.13, Scapy 2.8, Flask 3.1 y Npcap 1.90:
+
+\begin{itemize}[itemsep=2pt]
+  \item Con los cinco archivos de \codigo{samples}, cada dato mostrado se comparó con el contenido
+        conocido de la captura o con un cálculo independiente hecho con Scapy (por ejemplo, los
+        paquetes y bytes de cada conversación).
+  \item En captura en vivo sobre la interfaz \emph{loopback} se generó tráfico real (inicios de
+        sesión FTP, POP3, HTTP Basic y HTTP POST de prueba y un escaneo de puertos contra el propio
+        equipo); el sistema detectó las cuatro credenciales y el escaneo.
+  \item En la red solo-anfitrión de VirtualBox, sin máquinas conectadas, se reprodujo la captura
+        \codigo{arp\_spoof.pcap} mientras \proyecto{} capturaba en vivo: se generaron las dos alertas
+        de ARP spoofing y las dos MITM críticas.
+  \item Se comprobó que ninguna respuesta de la API, ni la base de datos, ni los \codigo{.pcap} de
+        sesión contienen las contraseñas reales.
+\end{itemize}
+
+El resultado fue de \textbf{60 de 60 comprobaciones correctas}, cubriendo los requisitos RF-01 a
+RF-15.
+
+% =====================================================================
+\section{Limitaciones y Trabajo Futuro}
+
+\begin{itemize}[itemsep=2pt]
+  \item \textbf{Telnet y SMTP}: no se extraen credenciales de Telnet, porque se envían carácter por
+        carácter y requeriría reconstruir el flujo TCP completo, ni de SMTP sin TLS (AUTH LOGIN/PLAIN).
+  \item \textbf{IPv6}: el tráfico IPv6 se descarta; el análisis cubre redes de laboratorio IPv4.
+  \item \textbf{Visibilidad en redes conmutadas}: un equipo solo recibe el tráfico dirigido a él y
+        los mensajes de difusión, por lo que el tráfico privado entre otros dos equipos puede no
+        llegar a la interfaz capturada.
+  \item \textbf{Dependencia de internet en el panel}: los estilos y las tipografías se cargan desde
+        un CDN; una mejora sería servir Tailwind compilado de forma local.
+  \item \textbf{Trabajo futuro}: cubrir más temas de la Semana 6, detectando DNS spoofing (respuestas
+        DNS contradictorias para un mismo nombre), mensajes ICMP Redirect y credenciales SMTP;
+        reconstrucción de flujos TCP (Telnet) y notificaciones de alertas críticas.
+\end{itemize}
+
+\end{document}

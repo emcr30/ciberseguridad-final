@@ -4,7 +4,7 @@ from scapy.all import ARP, DNS, DNSQR, ICMP, IP, TCP, UDP, Ether, IPv6, Raw
 from netwatch.capture.packet import classify, normalize
 from netwatch.__main__ import VERBOSE_LIMIT, _packet_printer
 from netwatch.capture.sources import LiveSource
-from netwatch.pipeline import (DISCARD_IPV6, DISCARD_NO_IP, DISCARD_OUT_OF_SCOPE,
+from netwatch.pipeline import (DISCARD_IPV6, DISCARD_NO_IP, DISCARD_OUT_OF_SCOPE, DISCARD_SELF,
                                Pipeline, analyze_file)
 from tests.conftest import LAB
 
@@ -61,6 +61,18 @@ def test_discard_reasons():
     s = p.summary()
     assert s["discarded_by_reason"] == {DISCARD_IPV6: 1, DISCARD_OUT_OF_SCOPE: 1, DISCARD_NO_IP: 1}
     assert s["discarded"] == 3 and s["analyzed"] == 1
+
+
+def test_panel_own_traffic_is_discarded():
+    """The browser polling the panel's API over loopback is not lab traffic."""
+    p = Pipeline(LAB + ["127.0.0.0/8"], self_port=5000)
+    assert p.handle(E() / IP(src="127.0.0.1", dst="127.0.0.1") / TCP(sport=51024, dport=5000)) is None
+    assert p.handle(E() / IP(src="127.0.0.1", dst="127.0.0.1") / TCP(sport=5000, dport=51024)) is None
+    # Same port on a lab host, or another loopback service, is still analyzed.
+    assert p.handle(E() / IP(src="192.168.56.5", dst="192.168.56.6") / TCP(sport=40000, dport=5000)) is not None
+    assert p.handle(E() / IP(src="127.0.0.1", dst="127.0.0.1") / TCP(sport=40000, dport=8080)) is not None
+    s = p.summary()
+    assert s["discarded"] == 2 and s["discarded_by_reason"][DISCARD_SELF] == 2
 
 
 def test_verbose_prints_at_most_limit(capsys):

@@ -1,0 +1,15 @@
+flowchart TD
+  A(["PacketInfo"]) --> B{"¿Es ARP con IP y MAC<br/>de origen válidas?"}
+  B -- No --> N(["Sin alertas"])
+  B -- Sí --> C["Registrar IP → MAC y MAC → IP<br/>con la hora del paquete"]
+  C --> D["Olvidar asociaciones vistas<br/>hace más de 30 s"]
+  D --> E{"¿La IP aparece con<br/>2 o más MAC?"}
+  E -- Sí --> F["Alerta ARP_SPOOFING<br/>severidad ALTA"]
+  F --> G{"¿La IP es el gateway<br/>declarado?"}
+  G -- Sí --> H["Alerta MITM · CRÍTICA<br/>«conflicto sobre el gateway»"]
+  G -- No --> I
+  H --> I
+  E -- No --> I{"¿La MAC reclama<br/>2 o más IP?"}
+  I -- Sí --> J["Alerta MITM · CRÍTICA<br/>«una MAC reclama varias IP»"]
+  I -- No --> K
+  J --> K(["Devolver alertas al Pipeline<br/>(Deduplicator: 1 por tipo y sujeto cada 60 s)"])

@@ -1,0 +1,964 @@
+% =====================================================================
+%  Manual de Usuario - NetWatch (versión académica, sin color)
+%  Proyecto 7: Analizador de Tráfico y Detector de ARP Spoofing
+%  Compila con pdfLaTeX, XeLaTeX o LuaLaTeX (por ejemplo, en Overleaf).
+%  Usa las mismas imágenes de la carpeta figuras/.
+% =====================================================================
+\documentclass[12pt,a4paper]{article}
+
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[utf8]{inputenc}
+  \usepackage[T1]{fontenc}
+  \usepackage{newtxtext,newtxmath}
+\else
+  \usepackage{fontspec}
+  \setmainfont{TeX Gyre Termes}
+\fi
+\usepackage[spanish,es-noshorthands,es-tabla]{babel}
+\usepackage[a4paper,top=2.5cm,bottom=2.5cm,left=3cm,right=2.5cm,headheight=15pt]{geometry}
+\usepackage{setspace}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage[labelfont=bf,labelsep=period,font=small,justification=centering]{caption}
+\usepackage{fancyhdr}
+\usepackage{enumitem}
+\usepackage{listings}
+\usepackage[most]{tcolorbox}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{titlesec}
+\usepackage{url}
+\usepackage{microtype}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{figuras/}}
+\onehalfspacing
+\setlength{\parindent}{1.25cm}
+\setlength{\parskip}{2pt}
+\setlength{\emergencystretch}{2.5em}
+\titlelabel{\thetitle.\quad}
+\urlstyle{same}
+
+% ---------- Datos del documento (editar aquí) ----------
+\newcommand{\proyecto}{NetWatch}
+\newcommand{\fecha}{\today}
+
+% ---------- Encabezado y pie (sin color) ----------
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textit{\proyecto: Manual de Usuario}}
+\fancyhead[R]{\small\textit{Proyecto 7}}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+% ---------- Notas en blanco y negro: \begin{nota}{Título} ... \end{nota} ----------
+\newtcolorbox{nota}[1]{enhanced, colback=white, colframe=black, boxrule=0.5pt, arc=0pt,
+  left=6pt, right=6pt, top=4pt, bottom=4pt, before skip=8pt, after skip=8pt,
+  fontupper=\small\setstretch{1.15}, detach title, before upper={\textbf{#1.}\ }}
+
+% ---------- Figuras: \figura[opciones de includegraphics]{archivo}{título}{etiqueta} ----------
+\newcommand{\figura}[4][width=0.95\textwidth]{%
+  \begin{figure}[H]
+    \centering
+    \includegraphics[#1,keepaspectratio]{#2}
+    \caption{#3}\label{#4}
+    \vspace{-4pt}{\footnotesize Fuente: elaboración propia.}
+  \end{figure}}
+
+% ---------- Comandos (sin fondo, con filetes superior e inferior) ----------
+\lstset{
+  literate={á}{{\'a}}1 {é}{{\'e}}1 {í}{{\'i}}1 {ó}{{\'o}}1 {ú}{{\'u}}1 {ñ}{{\~n}}1
+           {Á}{{\'A}}1 {É}{{\'E}}1 {Í}{{\'I}}1 {Ó}{{\'O}}1 {Ú}{{\'U}}1 {Ñ}{{\~N}}1
+           {¿}{{?`}}1 {¡}{{!`}}1}
+\lstdefinestyle{consola}{basicstyle=\ttfamily\small\setstretch{1}, frame=tb, framerule=0.4pt,
+  framesep=4pt, xleftmargin=1.25cm, xrightmargin=0.5cm, columns=fullflexible, keepspaces=true,
+  breaklines=true, showstringspaces=false, upquote=true, aboveskip=8pt, belowskip=8pt}
+\lstnewenvironment{comando}{\lstset{style=consola}}{}
+
+\newcommand{\interfaz}[1]{\textbf{#1}}
+\newcommand{\ruta}[1]{\path{#1}}
+
+% =====================================================================
+\begin{document}
+
+% ---------- Portada ----------
+\begin{titlepage}
+  \centering
+  \setstretch{1.2}
+  \vspace*{1.5cm}
+  {\Large\bfseries UNIVERSIDAD LA SALLE - AREQUIPA\par}
+  \vspace{0.6cm}
+  {\large Facultad de Ingeniería\par}
+  {\large Escuela Profesional de Ingeniería de Software\par}
+  \vspace{3cm}
+  {\LARGE\bfseries MANUAL DE USUARIO\par}
+  \vspace{0.6cm}
+  {\Large\bfseries \proyecto\par}
+  \vspace{0.2cm}
+  {\large Analizador de Tráfico y Detector de ARP Spoofing\par}
+  \vspace{0.8cm}
+  {\large Proyecto 7: Sniffing, Análisis de Tráfico, MITM, Spoofing\par}
+  \vfill
+  \begin{tabular}{@{}ll@{}}
+    \textbf{Curso:} & Ciberseguridad \\
+    \textbf{Semestre:} & X \\
+    \textbf{Docente:} & Marco Antonio Camacho Alatrista \\
+    \textbf{Estudiantes:} & Rodrigo Cesar Ancori Tacca \\
+                          & Evelyn Milagros Chipana Ramos \\
+  \end{tabular}
+  \vspace{1.5cm}
+
+  {\large Arequipa, Perú\par}
+  {\large \fecha\par}
+\end{titlepage}
+
+% ---------- Resumen ----------
+\pagenumbering{roman}
+\section*{Resumen}
+\addcontentsline{toc}{section}{Resumen}
+
+El presente manual describe la instalación, la configuración y el uso de \proyecto{}, una
+herramienta defensiva desarrollada en Python que captura y analiza el tráfico de una red de
+laboratorio con el fin de identificar protocolos, credenciales transmitidas en texto plano,
+envenenamiento ARP (\emph{ARP spoofing}), indicios de ataques \emph{man-in-the-middle} (MITM) y
+escaneos de puertos. El documento está dirigido a usuarios sin formación previa en redes:
+cada procedimiento se expone como una secuencia de pasos acompañada del resultado esperado y de
+capturas obtenidas de la ejecución real del sistema. Se abordan tanto el análisis de archivos de
+captura (\texttt{.pcap}) como la captura en vivo, la interpretación de las alertas, la exportación
+de resultados, el uso desde la línea de comandos y la solución de los problemas más frecuentes.
+
+\medskip
+\noindent\textbf{Palabras clave:} análisis de tráfico, sniffing, ARP spoofing, man-in-the-middle,
+credenciales en texto plano, Scapy.
+
+\newpage
+\tableofcontents
+\newpage
+\listoffigures
+\listoftables
+\newpage
+\pagenumbering{arabic}
+
+% =====================================================================
+\section{Introducción}
+
+\subsection{Propósito del manual}
+
+Este manual tiene como propósito guiar al usuario en la instalación y operación de \proyecto{}.
+Para cada funcionalidad se indica la acción que debe realizarse y el resultado que el sistema
+muestra, de modo que el usuario pueda comprobar en todo momento que el procedimiento se ha
+completado correctamente.
+
+\subsection{Alcance del sistema}
+
+\proyecto{} es una herramienta defensiva que escucha el tráfico de una red de laboratorio y lo
+analiza en busca de indicios de ataque. Sus funciones principales son las siguientes:
+
+\begin{enumerate}[label=\alph*), itemsep=0pt]
+  \item Capturar tráfico en vivo desde una interfaz de red seleccionada por el usuario.
+  \item Cargar y analizar archivos de captura previamente guardados.
+  \item Clasificar el tráfico por protocolo (ARP, DNS, HTTP, HTTPS, entre otros).
+  \item Mostrar las conversaciones entre pares de direcciones con su volumen de paquetes.
+  \item Detectar credenciales enviadas en texto plano (FTP, POP3, HTTP Basic y formularios HTTP).
+  \item Mantener una tabla de correspondencia entre direcciones IP y MAC.
+  \item Detectar el envenenamiento ARP y alertar de un posible ataque MITM.
+  \item Identificar escaneos de puertos.
+  \item Presentar estadísticas en tiempo real, filtrar paquetes y exportar capturas y alertas.
+\end{enumerate}
+
+\subsection{Consideraciones éticas y legales}
+
+La interceptación de comunicaciones ajenas sin autorización constituye un delito en la mayoría
+de legislaciones vigentes \cite{sesion6}. Por ello, \proyecto{} debe utilizarse exclusivamente en
+redes propias o en entornos de laboratorio para los que se cuente con autorización explícita. El
+sistema refuerza esta condición de tres maneras: muestra un aviso permanente, exige aceptarlo
+antes de iniciar una captura y analiza únicamente las subredes que el usuario declara como
+laboratorio. Asimismo, \proyecto{} opera de forma pasiva: escucha el tráfico, pero nunca envía
+paquetes a la red.
+
+\subsection{Convenciones del documento}
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\textwidth}{l X}
+\toprule
+\textbf{Convención} & \textbf{Significado} \\
+\midrule
+\interfaz{Texto en negrita} & Elemento de la interfaz: botón, campo, pestaña o menú. \\
+\texttt{Texto monoespaciado} & Comando, archivo, ruta o valor que debe escribirse literalmente. \\
+Paso $n$ & Acción que el usuario debe realizar, en el orden indicado. \\
+Resultado esperado & Respuesta del sistema que confirma que el paso se completó. \\
+(1), (2), \dots & Número que identifica una zona señalada en la figura correspondiente. \\
+\bottomrule
+\end{tabularx}
+\caption{Convenciones tipográficas}
+\end{table}
+
+% =====================================================================
+\section{Requisitos previos}
+
+\subsection{Requisitos del equipo}
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\textwidth}{l X}
+\toprule
+\textbf{Elemento} & \textbf{Requisito} \\
+\midrule
+Sistema operativo & Windows 10/11 o macOS. \\
+Python & Versión 3.12 o superior (el sistema se verificó con Python 3.13). \\
+Navegador web & Google Chrome, Microsoft Edge, Mozilla Firefox, Brave o Safari en versión actual. \\
+Conexión a internet & Necesaria para instalar las dependencias y para que el panel cargue sus estilos y gráficos. \\
+Captura en vivo & Windows: controlador Npcap \cite{npcap}. macOS: ejecución con \texttt{sudo}. No se requiere para analizar archivos. \\
+Git (opcional) & Permite descargar el proyecto con \texttt{git clone}; también puede descargarse como archivo ZIP. \\
+\bottomrule
+\end{tabularx}
+\caption{Requisitos para la ejecución de \proyecto{}}
+\end{table}
+
+\subsection{Instalación del controlador Npcap (Windows)}
+
+Npcap es el componente de Windows que permite a las aplicaciones leer el tráfico de una interfaz
+de red \cite{npcap}. Sin este controlador, \proyecto{} analiza archivos de captura con normalidad,
+pero no puede capturar en vivo. El procedimiento de instalación es el siguiente:
+
+\begin{enumerate}[label=Paso \arabic*:, leftmargin=*, itemsep=0pt]
+  \item Descargar el instalador desde \url{https://npcap.com}.
+  \item Ejecutar el instalador y aceptar el aviso de Control de cuentas de usuario.
+  \item Mantener seleccionada la opción \interfaz{Install Npcap in WinPcap API-compatible Mode}.
+  \item Seleccionar \interfaz{Install} y, al finalizar, \interfaz{Finish}. Reiniciar el equipo si el
+        instalador lo solicita.
+\end{enumerate}
+
+\begin{nota}{Nota}
+Si durante la instalación no se marca la opción \emph{Restrict Npcap driver's access to
+Administrators only}, la captura podrá realizarse sin abrir la consola como administrador. En
+caso contrario, \proyecto{} deberá ejecutarse desde una consola con privilegios de administrador.
+En macOS no se requiere instalación adicional, ya que el sistema incluye la biblioteca libpcap;
+basta con ejecutar el sistema mediante \texttt{sudo}.
+\end{nota}
+
+% =====================================================================
+\section{Instalación de \proyecto{}}
+
+\subsection{Obtención del proyecto}
+
+El código fuente se encuentra publicado en GitHub. Puede obtenerse mediante Git, ejecutando en
+una consola ubicada en la carpeta de destino:
+
+\begin{comando}
+git clone https://github.com/emcr30/ciberseguridad-final.git
+cd ciberseguridad-final
+\end{comando}
+
+Como alternativa, en \url{https://github.com/emcr30/ciberseguridad-final} se selecciona
+\interfaz{Code} $\rightarrow$ \interfaz{Download ZIP} y se extrae el archivo descargado.
+
+\textbf{Resultado esperado:} se crea la carpeta \ruta{ciberseguridad-final} con el código del
+proyecto (Figura~\ref{fig:clonar}).
+
+\figura{t01_clonar.png}{Descarga del proyecto mediante \texttt{git clone}}{fig:clonar}
+
+\subsection{Apertura de la consola en la carpeta del proyecto}
+
+En el Explorador de archivos se abre la carpeta \ruta{ciberseguridad-final}, se escribe
+\texttt{cmd} en la barra de direcciones y se presiona \textbf{Enter}. De este modo se abre el
+\emph{Símbolo del sistema} ubicado en la carpeta del proyecto.
+
+\begin{nota}{Nota}
+Este manual utiliza el \emph{Símbolo del sistema}. Si se emplea PowerShell y la activación del
+entorno virtual produce un error de ejecución de scripts deshabilitada, debe ejecutarse antes
+\texttt{Set-ExecutionPolicy -Scope Process Bypass} en la misma ventana.
+\end{nota}
+
+\subsection{Creación del entorno virtual e instalación de dependencias}
+
+Un entorno virtual es una carpeta (\ruta{.venv}) en la que se instalan las bibliotecas del
+proyecto sin afectar al resto del sistema. El procedimiento consta de cuatro pasos:
+
+\noindent\textbf{Paso 1.} Verificar la versión de Python, que debe ser 3.12 o superior:
+\begin{comando}
+python --version
+\end{comando}
+
+\noindent\textbf{Paso 2.} Crear el entorno virtual:
+\begin{comando}
+python -m venv .venv
+\end{comando}
+
+\noindent\textbf{Paso 3.} Activar el entorno. A partir de este momento la consola muestra el
+prefijo \texttt{(.venv)}:
+\begin{comando}
+.venv\Scripts\activate
+\end{comando}
+
+\noindent\textbf{Paso 4.} Instalar las dependencias (Scapy, Flask y pytest):
+\begin{comando}
+pip install -r requirements.txt
+\end{comando}
+
+\textbf{Resultado esperado:} la última línea indica \texttt{Successfully installed} seguida de las
+bibliotecas instaladas (Figura~\ref{fig:entorno}). En macOS, el entorno se crea con
+\texttt{python3 -m venv .venv} y se activa con \texttt{source .venv/bin/activate}.
+
+\figura{t02_entorno.png}{Creación del entorno virtual e instalación de dependencias (salida abreviada)}{fig:entorno}
+
+\begin{nota}{Importante}
+La activación del entorno virtual se mantiene solo mientras la consola permanece abierta. Cada
+nueva consola requiere repetir el Paso 3 antes de utilizar \proyecto{}.
+\end{nota}
+
+\subsection{Verificación de la instalación}
+
+El proyecto incorpora un conjunto de pruebas automáticas que verifican todas sus funciones. Su
+ejecución es opcional:
+
+\begin{comando}
+python -m pytest -q
+\end{comando}
+
+\textbf{Resultado esperado:} el mensaje \texttt{112 passed}, que indica que las 112 pruebas
+finalizaron correctamente (Figura~\ref{fig:pytest}).
+
+\figura[width=0.8\textwidth]{t10_pytest.png}{Resultado de la ejecución de las pruebas automáticas}{fig:pytest}
+
+% =====================================================================
+\section{Inicio y cierre del sistema}
+
+\subsection{Inicio del panel web}
+
+Con el entorno virtual activado, el panel web se inicia mediante:
+
+\begin{comando}
+python -m netwatch web
+\end{comando}
+
+\textbf{Resultado esperado:} la consola presenta el aviso legal y la línea
+``Panel en \url{http://127.0.0.1:5000}'' (Figura~\ref{fig:web}). La consola debe permanecer abierta
+mientras se utilice el sistema, ya que al cerrarla el panel deja de funcionar. El aviso
+\emph{This is a development server} es propio del servidor Flask \cite{flask} y no indica un
+error; el panel solo acepta conexiones desde el propio equipo.
+
+\figura{t05_web.png}{Inicio del panel web desde la consola}{fig:web}
+
+\subsection{Acceso al panel}
+
+En el navegador se introduce la dirección \url{http://127.0.0.1:5000}.
+
+\textbf{Resultado esperado:} se muestra el panel sin datos, puesto que aún no se ha realizado
+ningún análisis (Figura~\ref{fig:inicial}). La parte superior de la interfaz se compone de cuatro
+zonas: (1) aviso de uso autorizado, siempre visible; (2) barra superior, con los accesos a las
+secciones \interfaz{Resumen}, \interfaz{Tráfico} y \interfaz{Análisis}, el indicador de estado y el
+menú \interfaz{Exportar}; (3) zona de control, con las subredes, el gateway, la interfaz de red, los
+botones de acción y una guía de tres pasos; y (4) resumen de la sesión, con el estado de la red y los
+indicadores de paquetes, dispositivos, alertas y credenciales. A continuación se ubican las secciones
+\interfaz{Tráfico}, con los gráficos, y \interfaz{Análisis detallado}, con las pestañas de tablas.
+
+\figura{m01_panel_inicial.png}{Panel de \proyecto{} en su estado inicial}{fig:inicial}
+
+\subsection{Cierre del sistema}
+
+Para detener el sistema se regresa a la consola en la que se inició y se presiona
+\textbf{Ctrl + C}.
+
+% =====================================================================
+\section{Descripción de la interfaz}
+
+\subsection{Aviso de uso autorizado}
+
+La franja superior del panel recuerda que la captura solo debe realizarse en redes propias y
+autorizadas. Mientras la casilla \interfaz{Acepto} (1) no esté marcada, el botón
+\interfaz{Iniciar captura} permanece deshabilitado (Figura~\ref{fig:aviso}).
+
+\figura{m02_aviso_legal.png}{Aviso de uso autorizado y casilla de aceptación}{fig:aviso}
+
+\subsection{Zona de control y barra superior}
+
+La Tabla~\ref{tab:barra} describe los elementos de la zona de control y de la barra superior.
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\textwidth}{l X}
+\toprule
+\textbf{Elemento} & \textbf{Función} \\
+\midrule
+Interfaz de red & Conexión por la que se escucha el tráfico. Las interfaces que pertenecen a una subred declarada se identifican con la indicación \texttt{(laboratorio)}. \\
+Subred(es) permitidas & Redes de laboratorio que se analizarán, en notación CIDR (por ejemplo, \texttt{192.168.56.0/24}). El tráfico de otras redes se descarta. \\
+Gateway & Dirección del enrutador de la red de laboratorio. Permite calificar como crítico un intento de suplantarlo. \\
+Aplicar & Guarda las subredes y el gateway. \\
+Iniciar captura / Detener & Controlan la captura en vivo. \\
+Cargar .PCAP & Analiza un archivo de captura guardado. \\
+Guía de inicio & Tres pasos (declarar la subred, aceptar el aviso y cargar un archivo o iniciar una captura) que se marcan al completarse. \\
+Resumen, Tráfico, Análisis & Botones de la barra superior que desplazan la página hasta cada sección. \\
+Estado y Exportar & En la barra superior; indican si hay una captura en curso y permiten descargar los resultados. \\
+\bottomrule
+\end{tabularx}
+\caption{Elementos de la zona de control y de la barra superior}\label{tab:barra}
+\end{table}
+
+\subsection{Estado de la red}
+
+El estado de la red resume, en lenguaje sencillo, los hallazgos de la sesión. Cada estado combina
+un color, un icono y un texto, de modo que la información no depende únicamente del color
+(Tabla~\ref{tab:estados}). Cuando existen hallazgos, se muestra además una tarjeta por cada uno
+con su explicación y una recomendación (``Qué hacer'').
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\textwidth}{l l X}
+\toprule
+\textbf{Color} & \textbf{Estado} & \textbf{Condición} \\
+\midrule
+Dorado & Sin riesgos & No se detectaron ataques ni contraseñas expuestas. \\
+Ámbar & Atención & Escaneo de puertos o contraseñas transmitidas sin cifrar. \\
+Rojo & Peligro & ARP spoofing o posible ataque MITM. \\
+Gris & Sin datos & No hay sesión o el tráfico no pertenecía a las subredes declaradas. \\
+\bottomrule
+\end{tabularx}
+\caption{Estados de la red}\label{tab:estados}
+\end{table}
+
+\subsection{Indicadores y gráficos}
+
+El resumen de la sesión presenta cuatro indicadores: los paquetes capturados (con los paquetes
+por segundo, \emph{pps}, y los descartados por estar fuera de alcance), los dispositivos activos,
+las alertas de seguridad y las credenciales expuestas. En la sección \interfaz{Tráfico}, el gráfico
+de líneas (1) muestra los
+paquetes por segundo del último minuto y el gráfico de anillo con su leyenda (2) muestra la
+proporción de cada protocolo (Figura~\ref{fig:graficos}). La categoría ``Otros'' agrupa los
+protocolos distintos de ARP, DNS, HTTP y HTTPS.
+
+\figura{m07_graficos.png}{Gráficos de tráfico y distribución de protocolos}{fig:graficos}
+
+\subsection{Pestañas de análisis y ayuda contextual}
+
+La sección \interfaz{Análisis detallado}, al final del panel, organiza el análisis en cinco
+pestañas: \interfaz{Tráfico en vivo}, \interfaz{IP y MAC}, \interfaz{Conversaciones}, \interfaz{Alertas} y
+\interfaz{Credenciales}. Junto a los términos técnicos se ubican botones ``?'' (1) que despliegan
+una definición breve (Figura~\ref{fig:ayuda}); la definición se cierra pulsando fuera de ella o con
+la tecla \textbf{Esc}.
+
+\figura[width=0.5\textwidth]{m19_ayuda.png}{Ayuda contextual del término ``Alertas de seguridad''}{fig:ayuda}
+
+% =====================================================================
+\section{Configuración inicial}
+
+Antes de analizar o capturar tráfico es necesario declarar la red de laboratorio.
+
+\noindent\textbf{Paso 1.} Escribir la subred de laboratorio en \interfaz{Subred(es) permitidas}
+(1), por ejemplo \texttt{192.168.56.0/24}. Si existen varias, se separan con comas.
+
+\noindent\textbf{Paso 2.} Escribir la dirección del enrutador en \interfaz{Gateway} (2), por
+ejemplo \texttt{192.168.56.1}.
+
+\noindent\textbf{Paso 3.} Seleccionar \interfaz{Aplicar} (3) (Figura~\ref{fig:config}).
+
+\figura{m03_config_red.png}{Declaración de la subred de laboratorio y del gateway}{fig:config}
+
+\textbf{Resultado esperado:} el mensaje ``Configuración aplicada: 1 subred(es) permitida(s)'' en la
+esquina inferior derecha
+del panel (Figura~\ref{fig:config-ok}).
+
+\figura[width=0.45\textwidth]{m04_config_aplicada.png}{Confirmación de la configuración}{fig:config-ok}
+
+\noindent\textbf{Paso 4.} Marcar la casilla \interfaz{Acepto: solo capturaré en redes propias o
+autorizadas} en la franja superior.
+
+\textbf{Resultado esperado:} el selector de interfaz cambia a la interfaz marcada como
+\texttt{(laboratorio)} (1),
+el botón \interfaz{Iniciar captura} se habilita (2) y el botón \interfaz{Cargar .PCAP} (3) queda
+disponible (Figura~\ref{fig:listo}).
+
+\figura{m05_listo_para_capturar.png}{Sistema preparado para capturar o analizar archivos}{fig:listo}
+
+\begin{nota}{Nota}
+En máquinas virtuales de VirtualBox conectadas a un adaptador solo-anfitrión, la subred habitual es
+\texttt{192.168.56.0/24}. Para pruebas en el propio equipo puede utilizarse la red
+\emph{loopback} \texttt{127.0.0.0/8} (Sección~\ref{sec:vivo}).
+\end{nota}
+
+% =====================================================================
+\section{Análisis de archivos de captura}\label{sec:pcap}
+
+\subsection{Archivos de ejemplo}
+
+La carpeta \ruta{samples} contiene capturas de laboratorio generadas sin transmitir tráfico a la
+red, que permiten conocer el sistema y comprobar su funcionamiento (Tabla~\ref{tab:samples}).
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\textwidth}{>{\ttfamily}l X X}
+\toprule
+\textrm{\textbf{Archivo}} & \textbf{Contenido} & \textbf{Resultado esperado} \\
+\midrule
+normal.pcap & Tráfico ARP, DNS, ICMP, HTTP y HTTPS legítimo. & Estado ``Sin riesgos''; 15 paquetes; sin alertas. \\
+arp\_spoof.pcap & Un atacante suplanta al enrutador y a otro equipo. & Estado ``Peligro''; 2 alertas ARP spoofing y 2 MITM críticas. \\
+port\_scan.pcap & Un equipo prueba 21 puertos de otro. & Estado ``Atención''; 1 alerta de escaneo (puertos 22 y 80 abiertos). \\
+creds.pcap & Inicios de sesión FTP, HTTP y POP3 sin cifrar. & Estado ``Atención''; 4 credenciales enmascaradas. \\
+out\_of\_scope.pcap & Tráfico de redes ajenas al laboratorio. & 5 paquetes descartados; estado ``Sin datos''. \\
+\bottomrule
+\end{tabularx}
+\caption{Capturas de ejemplo incluidas en el proyecto}\label{tab:samples}
+\end{table}
+
+\subsection{Procedimiento de análisis}
+
+\noindent\textbf{Paso 1.} Seleccionar \interfaz{Cargar .PCAP} en la zona de control.
+
+\noindent\textbf{Paso 2.} En el cuadro de diálogo, abrir la carpeta \ruta{samples}, elegir
+\ruta{normal.pcap} y confirmar con \interfaz{Abrir}.
+
+\textbf{Resultado esperado:} el mensaje ``normal.pcap analizado (sesión \#1): 15 paquetes, 0
+descartados, 0 alertas'' y la actualización automática del panel. El estado de la red es dorado
+(1), ``Red sin ataques detectados'', con 15
+paquetes (2) procedentes de 3 dispositivos (3) (Figura~\ref{fig:normal}). Cada archivo analizado y
+cada captura en vivo generan una nueva \emph{sesión}; el panel muestra siempre la más reciente
+(véase la Sección~\ref{sec:sesiones}).
+
+\figura{m06_normal_resumen.png}{Resultado del análisis de normal.pcap}{fig:normal}
+
+\subsection{Consulta y filtrado de paquetes}
+
+La pestaña \interfaz{Tráfico en vivo} (1) lista los paquetes más recientes con su hora,
+direcciones, protocolo, puertos, tamaño e información adicional. En la parte superior se ubican
+los filtros (2) y el botón \interfaz{Exportar vista (CSV)} (3), que descarga exactamente los
+paquetes visibles (Figura~\ref{fig:paquetes}). La tabla presenta inicialmente 25 paquetes; el botón
+\interfaz{Mostrar 25 más}, ubicado debajo de ella, añade otros 25 hasta un máximo de 200.
+
+\figura{m08_tab_paquetes.png}{Pestaña de paquetes con sus filtros}{fig:paquetes}
+
+Para filtrar por protocolo se selecciona \texttt{HTTP} en el campo \interfaz{Protocolo} (1).
+
+\textbf{Resultado esperado:} la tabla muestra únicamente los 5 paquetes HTTP (2)
+(Figura~\ref{fig:filtro}). De forma análoga puede filtrarse por dirección IP y por puerto, o
+combinarse los tres criterios; \interfaz{Limpiar filtros} restablece la vista. Los valores no
+válidos, como el puerto \texttt{99999}, se señalan en el propio campo junto con el formato
+correcto.
+
+\figura{m09_filtro_http.png}{Paquetes filtrados por el protocolo HTTP}{fig:filtro}
+
+\subsection{Conversaciones}
+
+La pestaña \interfaz{Conversaciones} presenta los pares de equipos que se comunicaron, ordenados
+por volumen (\emph{top talkers}), con los paquetes, los bytes y el porcentaje del tráfico total
+(Figura~\ref{fig:conversaciones}).
+
+\figura{m10_conversaciones.png}{Conversaciones entre pares de direcciones}{fig:conversaciones}
+
+% =====================================================================
+\section{Detección de ataques}\label{sec:ataques}
+
+En esta sección se emplean los archivos de ejemplo para ilustrar cómo presenta el sistema cada
+tipo de ataque estudiado en la Semana 6 del curso \cite{sesion6}. En todos los casos el
+procedimiento consiste en seleccionar \interfaz{Cargar .PCAP} y elegir el archivo indicado.
+
+\subsection{ARP spoofing y posible ataque MITM}
+
+\textbf{Descripción.} El protocolo ARP resuelve direcciones IP a direcciones MAC dentro de una red
+local y carece de mecanismos de autenticación \cite{rfc826}. En un ataque de ARP spoofing, el
+atacante envía respuestas ARP falsas, con frecuencia no solicitadas (\emph{ARP gratuitos}), para
+asociar su dirección MAC a la IP de otro equipo; de este modo el tráfico se desvía hacia él y
+puede situarse entre dos partes que creen comunicarse directamente (MITM) \cite{sesion6}.
+Herramientas como arpspoof, Ettercap o Bettercap automatizan este ataque; \proyecto{} detecta su
+efecto con independencia de la herramienta empleada.
+
+\noindent\textbf{Paso 1.} Cargar el archivo \ruta{samples/arp_spoof.pcap}.
+
+\textbf{Resultado esperado:} el estado de la red cambia a rojo (1) con el mensaje ``Posible ataque
+en curso: alguien podría estar espiando la red''. La tarjeta del hallazgo (2) identifica la MAC del
+atacante (\texttt{02:00:00:00:00:66}) y los equipos afectados, y el indicador de alertas (3) muestra
+4 alertas (Figura~\ref{fig:arp}).
+
+\figura{m11_arp_estado.png}{Estado de la red ante un ataque de ARP spoofing}{fig:arp}
+
+\noindent\textbf{Paso 2.} Abrir la pestaña \interfaz{IP y MAC}.
+
+\textbf{Resultado esperado:} las direcciones \texttt{192.168.56.1} (enrutador) y
+\texttt{192.168.56.20} aparecen asociadas, cada una, a dos MAC distintas, con la etiqueta
+\interfaz{POSIBLE ARP SPOOFING} (1). La MAC común a ambas, \texttt{02:00:00:00:00:66} (2),
+corresponde al atacante (Figura~\ref{fig:arp-tabla}).
+
+\figura{m12_arp_tabla_ipmac.png}{Conflictos ARP en la tabla IP--MAC}{fig:arp-tabla}
+
+\noindent\textbf{Paso 3.} Abrir la pestaña \interfaz{Alertas}.
+
+\textbf{Resultado esperado:} cuatro alertas con fecha y hora exactas: dos de tipo
+\interfaz{ARP SPOOFING} (severidad alta) y dos \interfaz{MITM} de severidad crítica (1). Cada
+alerta presenta una explicación en lenguaje sencillo seguida del detalle técnico (2); el botón
+\interfaz{Exportar reporte de alertas (CSV)} (3) descarga el registro (Figura~\ref{fig:arp-alertas}).
+
+\figura{m13_arp_alertas.png}{Alertas de ARP spoofing y MITM}{fig:arp-alertas}
+
+\begin{nota}{Criterio de detección}
+Se genera una alerta \textbf{ARP SPOOFING} cuando una misma IP aparece asociada a dos o más MAC
+en un intervalo de 30 segundos. La alerta \textbf{MITM} se genera cuando el conflicto afecta al
+gateway declarado o cuando una misma MAC reclama varias IP, indicador de red descrito para la
+detección de ataques MITM \cite{sesion6}. Una misma alerta no se repite durante 60 segundos.
+\end{nota}
+
+\begin{nota}{Contramedidas}
+Debe aislarse el equipo cuya MAC figura como atacante. En redes conmutadas, la inspección dinámica
+de ARP (\emph{Dynamic ARP Inspection}) y las entradas ARP estáticas para el gateway mitigan el
+ataque; el uso de protocolos cifrados (HTTPS, SSH) impide que el tráfico interceptado sea legible
+\cite{sesion6}.
+\end{nota}
+
+\subsection{Escaneo de puertos}
+
+\textbf{Descripción.} Un escaneo de puertos consiste en intentar conexiones a numerosos puertos de
+un equipo para descubrir qué servicios ofrece. Constituye habitualmente la fase de reconocimiento
+previa a un ataque.
+
+\noindent\textbf{Paso 1.} Cargar el archivo \ruta{samples/port_scan.pcap}.
+
+\textbf{Resultado esperado:} el estado de la red cambia a ámbar con el hallazgo ``Alguien está
+explorando la red'' (1) (Figura~\ref{fig:scan}).
+
+\figura{m14_scan_estado.png}{Estado de la red ante un escaneo de puertos}{fig:scan}
+
+\noindent\textbf{Paso 2.} En la pestaña \interfaz{Alertas}, seleccionar \texttt{Port Scan} en
+\interfaz{Tipo de alerta} (1).
+
+\textbf{Resultado esperado:} una alerta \interfaz{PORT SCAN} que indica que el equipo
+\texttt{192.168.56.66} intentó conectarse a 21 puertos distintos de \texttt{192.168.56.10} en
+menos de 10 segundos, y que los puertos 22 y 80 respondieron, es decir, se encuentran abiertos (2)
+(Figura~\ref{fig:scan-alerta}).
+
+\figura{m15_scan_alertas.png}{Alerta de escaneo de puertos filtrada por tipo}{fig:scan-alerta}
+
+\begin{nota}{Criterio de detección}
+Se genera la alerta cuando un mismo origen intenta conectarse a 15 o más puertos distintos de un
+mismo destino en 10 segundos. Como contramedida, se recomienda verificar si el escaneo estaba
+autorizado, aislar el equipo de origen en caso contrario y cerrar los servicios innecesarios.
+\end{nota}
+
+\subsection{Credenciales en texto plano}
+
+\textbf{Descripción.} Los protocolos sin cifrado, como HTTP, FTP o POP3, transmiten el usuario y la
+contraseña de forma legible, por lo que cualquier nodo con acceso al segmento de red puede
+obtenerlos mediante \emph{sniffing} \cite{sesion6}.
+
+\noindent\textbf{Paso 1.} Cargar el archivo \ruta{samples/creds.pcap}.
+
+\noindent\textbf{Paso 2.} Abrir la pestaña \interfaz{Credenciales}.
+
+\textbf{Resultado esperado:} cuatro credenciales detectadas (FTP, HTTP Basic, HTTP POST y POP3)
+con su destino (1). La contraseña aparece oculta; el botón del ojo (2) muestra su versión
+enmascarada, por ejemplo \texttt{S********3} (3) (Figura~\ref{fig:creds}).
+
+\figura{m16_credenciales.png}{Credenciales en texto plano detectadas}{fig:creds}
+
+\begin{nota}{Protección de la información}
+\proyecto{} no almacena la contraseña real: conserva únicamente su primer y último carácter. Los
+paquetes que contenían credenciales se guardan en la captura exportada sin su contenido. Como
+contramedida, deben cambiarse las contraseñas expuestas y sustituirse los servicios sin cifrar por
+sus equivalentes cifrados: HTTPS con HSTS (que además impide la degradación mediante \emph{SSL
+stripping}), SFTP, SSH y POP3S \cite{sesion6}.
+\end{nota}
+
+\subsection{Tráfico fuera de las subredes declaradas}
+
+Al cargar \ruta{samples/out_of_scope.pcap}, los cinco paquetes pertenecen a redes no declaradas,
+por lo que se contabilizan como descartados y no se analizan. El estado de la red indica ``Nada que
+analizar en esta sesión'', lo que evidencia que \proyecto{} restringe su análisis a la red de
+laboratorio.
+
+% =====================================================================
+\section{Captura en vivo}\label{sec:vivo}
+
+\subsection{Condiciones previas}
+
+El botón \interfaz{Iniciar captura} se habilita únicamente cuando se cumplen tres condiciones; si
+falta alguna, el panel indica el motivo bajo los botones de la zona de control:
+
+\begin{enumerate}[label=\alph*), itemsep=0pt]
+  \item El aviso de uso autorizado ha sido aceptado.
+  \item Existe al menos una subred declarada.
+  \item El equipo dispone de privilegios de captura (Npcap en Windows o \texttt{sudo} en macOS).
+\end{enumerate}
+
+\subsection{Selección de la interfaz}
+
+La interfaz seleccionada debe ser la conectada a la red de laboratorio, identificada con la
+indicación \texttt{(laboratorio)}.
+En un laboratorio con VirtualBox corresponde al adaptador solo-anfitrión (\texttt{192.168.56.x});
+para pruebas sin otros equipos puede utilizarse la interfaz \emph{loopback} (\texttt{127.0.0.1}),
+que transporta el tráfico del propio equipo consigo mismo.
+
+\subsection{Procedimiento de captura}
+
+El siguiente procedimiento utiliza la interfaz \emph{loopback}.
+
+\noindent\textbf{Paso 1.} Añadir \texttt{127.0.0.0/8} al campo \interfaz{Subred(es) permitidas},
+de modo que quede \texttt{192.168.56.0/24,} \texttt{127.0.0.0/8} (1), y seleccionar
+\interfaz{Aplicar}.
+
+\noindent\textbf{Paso 2.} Elegir \texttt{Loopback Pseudo-Interface 1} en \interfaz{Interfaz de
+red} (2).
+
+\noindent\textbf{Paso 3.} Seleccionar \interfaz{Iniciar captura} (3) (Figura~\ref{fig:vivo-config}).
+
+\figura{m20_captura_config.png}{Configuración de una captura en vivo sobre loopback}{fig:vivo-config}
+
+\noindent\textbf{Paso 4.} Generar tráfico de prueba. En otra consola con el entorno activado se
+inicia un servidor web de prueba, que debe permanecer abierto:
+
+\begin{comando}
+python -m http.server 8000 --bind 127.0.0.1
+\end{comando}
+
+En una tercera consola se ejecutan los siguientes comandos. Los dos primeros envían credenciales de
+prueba sin cifrar al servidor de prueba y el tercero realiza un escaneo de puertos sobre el propio
+equipo:
+
+\begin{comando}
+curl.exe -s -o NUL -u alice:Secreto123 http://127.0.0.1:8000/
+curl.exe -s -o NUL -d "username=alice&password=Secreto123" http://127.0.0.1:8000/login
+python -c "import socket; [(s:=socket.socket(), s.settimeout(0.05), s.connect_ex(('127.0.0.1',p))) for p in range(30000,30020)]"
+\end{comando}
+
+\begin{nota}{Nota}
+\proyecto{} descarta el tráfico entre el navegador y el propio panel (puerto 5000 de la interfaz
+\emph{loopback}), ya que no corresponde a tráfico del laboratorio; dichos paquetes se contabilizan
+como descartados. Por este motivo las pruebas emplean un servidor en el puerto 8000.
+\end{nota}
+
+\textbf{Resultado esperado:} el indicador de estado de la barra superior muestra ``Capturando en Loopback
+Pseudo-Interface 1'' (1) y se habilita el botón \interfaz{Detener} (2). En pocos segundos, el
+estado de la red indica ``Se encontró actividad de riesgo'', con el escaneo y las credenciales
+sin cifrar (3) (Figura~\ref{fig:vivo}). El gráfico de tráfico muestra la etiqueta
+\interfaz{EN VIVO} (1) y se actualiza cada 2 segundos (Figura~\ref{fig:vivo-grafico}).
+
+\figura{m21_captura_en_vivo.png}{Captura en vivo en curso con hallazgos detectados}{fig:vivo}
+
+\figura{m22_captura_grafico.png}{Gráfico de tráfico durante la captura en vivo}{fig:vivo-grafico}
+
+\noindent\textbf{Paso 5.} Seleccionar \interfaz{Detener}.
+
+\textbf{Resultado esperado:} el mensaje ``Captura detenida: N paquetes analizados, M alertas'' y el
+retorno del indicador a ``En espera'' (Figura~\ref{fig:vivo-fin}). La sesión queda almacenada y
+disponible para su exportación.
+
+\figura[width=0.5\textwidth]{m23_captura_detenida.png}{Confirmación de la detención de la captura}{fig:vivo-fin}
+
+\begin{nota}{Nota}
+En la interfaz \emph{loopback} no existen direcciones MAC ni mensajes ARP, por lo que la tabla
+IP--MAC permanece vacía. Para observar un ARP spoofing en vivo, las máquinas virtuales deben
+conectarse al adaptador solo-anfitrión de VirtualBox, declararse la subred \texttt{192.168.56.0/24}
+y capturarse en la interfaz \interfaz{Ethernet} marcada como \texttt{(laboratorio)} durante la
+práctica.
+\end{nota}
+
+% =====================================================================
+\section{Sesiones y exportación de resultados}
+
+\subsection{Selección de sesión}\label{sec:sesiones}
+
+El selector \interfaz{Sesión} (1) lista todas las sesiones con su número, nombre y tipo (archivo o
+captura en vivo). La opción ``Última (automático)'' muestra siempre la más reciente
+(Figura~\ref{fig:sesion}).
+
+\figura{m17_selector_sesion.png}{Selector de sesión}{fig:sesion}
+
+\subsection{Exportación}
+
+Para exportar se selecciona \interfaz{Exportar} (1) y, a continuación, el formato deseado; por
+ejemplo, \interfaz{Captura completa .PCAP} (2) o \interfaz{Registro de alertas .JSON} (3)
+(Figura~\ref{fig:exportar}). El navegador descarga el archivo de la sesión seleccionada
+(Tabla~\ref{tab:export}).
+
+\figura[width=0.42\textwidth]{m18_menu_exportar.png}{Menú de exportación}{fig:exportar}
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\textwidth}{l l X}
+\toprule
+\textbf{Opción} & \textbf{Archivo} & \textbf{Uso} \\
+\midrule
+Captura completa & \texttt{sesion\_N.pcap} & Análisis posterior en Wireshark u otra herramienta. \\
+Paquetes & \texttt{paquetes\_N.csv} & Revisión en una hoja de cálculo. \\
+Registro de alertas & \texttt{alertas\_N.json} & Procesamiento con otras herramientas. \\
+Registro de alertas & \texttt{alertas\_N.csv} & Informe con fecha y hora legibles. \\
+Exportar vista (CSV) & \texttt{paquetes\_vista\_sesion\_N.csv} & Paquetes visibles con los filtros aplicados. \\
+\bottomrule
+\end{tabularx}
+\caption{Formatos de exportación}\label{tab:export}
+\end{table}
+
+% =====================================================================
+\section{Uso desde la línea de comandos}
+
+Las funciones de análisis también están disponibles desde la consola, sin necesidad del navegador
+(Tabla~\ref{tab:cli} y Figura~\ref{fig:cli-ayuda}).
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\textwidth}{>{\ttfamily}l X}
+\toprule
+\textrm{\textbf{Comando}} & \textbf{Función} \\
+\midrule
+python -m netwatch --help & Muestra la ayuda con todos los comandos. \\
+python -m netwatch config --add-network RED & Declara una subred (también \texttt{--remove-network} y \texttt{--gateway}). \\
+python -m netwatch interfaces & Lista las interfaces e indica si hay privilegios de captura. \\
+python -m netwatch analyze ARCHIVO & Analiza un archivo de captura y presenta el informe. \\
+python -m netwatch capture -i INTERFAZ -t SEG & Captura en vivo durante SEG segundos. \\
+python -m netwatch db & Muestra el número de filas de cada tabla de la base de datos. \\
+python -m netwatch web & Inicia el panel web (opción \texttt{--port} para otro puerto). \\
+\bottomrule
+\end{tabularx}
+\caption{Comandos disponibles}\label{tab:cli}
+\end{table}
+
+\figura[width=0.85\textwidth]{t08_ayuda_cli.png}{Ayuda de la línea de comandos}{fig:cli-ayuda}
+
+\subsection{Configuración de la red e interfaces}
+
+\begin{comando}
+python -m netwatch config --add-network 192.168.56.0/24 --gateway 192.168.56.1
+python -m netwatch interfaces
+\end{comando}
+
+\textbf{Resultado esperado:} la configuración guardada y la lista de interfaces, con un asterisco en
+las que pertenecen a la red declarada y la indicación ``Privilegios de captura: SÍ''
+(Figuras~\ref{fig:cli-config} y~\ref{fig:cli-interfaces}).
+
+\figura{t03_config.png}{Declaración de la red desde la consola}{fig:cli-config}
+
+\figura{t04_interfaces.png}{Interfaces disponibles y privilegios de captura}{fig:cli-interfaces}
+
+\subsection{Análisis de un archivo}
+
+\begin{comando}
+python -m netwatch analyze samples\arp_spoof.pcap
+\end{comando}
+
+\textbf{Resultado esperado:} un informe con el total de paquetes, los descartados, la distribución
+por protocolo, las conversaciones, la tabla IP--MAC, las credenciales y las cuatro alertas de ARP
+spoofing y MITM (Figura~\ref{fig:cli-analyze}).
+
+\figura{t06_analyze_arp.png}{Análisis de un archivo desde la consola}{fig:cli-analyze}
+
+\subsection{Captura en vivo}
+
+\begin{comando}
+python -m netwatch config --add-network 127.0.0.0/8
+python -m netwatch capture -i "Loopback Pseudo-Interface 1" -t 12
+\end{comando}
+
+\textbf{Resultado esperado:} al finalizar el tiempo indicado, o al presionar \textbf{Ctrl + C}, se
+presenta el informe de la captura. En el ejemplo de la Figura~\ref{fig:cli-capture}, durante la
+captura se ejecutaron los comandos de prueba de la Sección~\ref{sec:vivo}, y se detectaron dos
+credenciales y un escaneo de puertos.
+
+\figura{t07_capture.png}{Captura en vivo desde la consola}{fig:cli-capture}
+
+\subsection{Consulta de la base de datos}
+
+\begin{comando}
+python -m netwatch db
+\end{comando}
+
+\textbf{Resultado esperado:} la ubicación de la base de datos SQLite \cite{sqlite} y el número de
+filas de cada tabla (Figura~\ref{fig:cli-db}).
+
+\figura[width=0.85\textwidth]{t09_db.png}{Filas por tabla en la base de datos}{fig:cli-db}
+
+% =====================================================================
+\section{Solución de problemas}
+
+\subsection{Problemas frecuentes}
+
+La Tabla~\ref{tab:problemas} reúne los mensajes y situaciones más habituales junto con su causa y
+su solución.
+
+{\small
+\begin{longtable}{>{\raggedright\arraybackslash}p{3.9cm} >{\raggedright\arraybackslash}p{4.0cm} >{\raggedright\arraybackslash}p{6.2cm}}
+\caption{Problemas frecuentes y soluciones}\label{tab:problemas}\\
+\toprule
+\textbf{Problema} & \textbf{Causa} & \textbf{Solución} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Problema} & \textbf{Causa} & \textbf{Solución} \\
+\midrule
+\endhead
+``Sin privilegios de captura'' & Falta Npcap (Windows) o permisos de administrador (macOS). & Instalar Npcap y reiniciar el panel; en macOS, iniciarlo con \texttt{sudo}. El análisis de archivos sigue disponible. \\
+``El puerto 5000 está ocupado'' & Otro programa utiliza el puerto (en macOS, el Receptor AirPlay). & Iniciar el panel con \texttt{--port 5001} y acceder a \url{http://127.0.0.1:5001}. \\
+La captura en vivo no muestra datos & La interfaz no tiene tráfico o este pertenece a una red no declarada. & Elegir la interfaz marcada como \texttt{(laboratorio)}, encender los equipos del laboratorio o probar con \emph{loopback}. \\
+El panel se muestra sin estilos & No hay conexión a internet para cargar Tailwind CSS y las fuentes. & Restablecer la conexión y recargar con \textbf{Ctrl + F5}. \\
+``Debe declarar al menos una red de laboratorio'' & No se ha declarado ninguna subred. & Escribir la subred y seleccionar \interfaz{Aplicar}. \\
+``Debe aceptar la advertencia legal antes de capturar'' & El aviso de uso autorizado no está aceptado. & Marcar la casilla \interfaz{Acepto}. \\
+``Solo se aceptan archivos .pcap, .pcapng o .cap'' o ``No se pudo leer el archivo como captura'' & El archivo no es una captura válida o supera los 100~MB. & Utilizar una captura generada con \proyecto{}, Wireshark o tcpdump. \\
+\bottomrule
+\end{longtable}
+}
+
+\subsection{Limitaciones conocidas}
+
+\begin{enumerate}[label=\alph*), itemsep=0pt]
+  \item La detección de credenciales abarca FTP, POP3, HTTP Basic y formularios HTTP; no se extraen
+        credenciales de Telnet ni de SMTP.
+  \item El tráfico IPv6 se descarta, ya que el análisis está orientado a redes de laboratorio IPv4.
+  \item En redes conmutadas, un equipo solo recibe el tráfico dirigido a él y los mensajes de
+        difusión, por lo que el tráfico privado entre otros equipos puede no llegar a la interfaz
+        capturada \cite{sesion6}.
+  \item Las contraseñas detectadas se almacenan enmascaradas y no pueden recuperarse.
+  \item La base de datos conserva los 50\,000 paquetes más recientes; las alertas, credenciales,
+        conversaciones y la tabla IP--MAC se conservan completas.
+  \item El panel requiere conexión a internet para presentar su apariencia completa.
+\end{enumerate}
+
+% =====================================================================
+\section{Glosario}
+
+\begin{description}[leftmargin=0.6cm, itemsep=1pt, font=\normalfont\bfseries]
+  \item[ARP (Address Resolution Protocol)] Protocolo que asocia direcciones IP con direcciones MAC
+        dentro de una red local \cite{rfc826}.
+  \item[ARP spoofing] Envío de mensajes ARP falsos para asociar la MAC del atacante a la IP de otro
+        equipo y desviar su tráfico.
+  \item[CIDR] Notación que expresa un rango de direcciones IP, por ejemplo \texttt{192.168.56.0/24}.
+  \item[Credencial en texto plano] Usuario y contraseña transmitidos sin cifrado y, por tanto,
+        legibles al capturar el tráfico.
+  \item[Gateway] Equipo que comunica la red local con otras redes; habitualmente, el enrutador.
+  \item[Interfaz de red] Conexión física o virtual por la que el equipo envía y recibe tráfico.
+  \item[MAC] Identificador de la tarjeta de red de un equipo.
+  \item[MITM (man-in-the-middle)] Ataque en el que un tercero se interpone en una comunicación para
+        leerla o modificarla sin que las partes lo adviertan.
+  \item[OUI] Prefijo de la dirección MAC que identifica al fabricante de la tarjeta de red.
+  \item[Paquete] Unidad mínima en que se transmite la información por una red.
+  \item[PCAP] Formato estándar de archivo para almacenar capturas de tráfico de red.
+  \item[Puerto] Número que identifica el servicio de destino dentro de un equipo.
+  \item[Sniffing] Captura y análisis de los paquetes que circulan por una red \cite{sesion6}.
+  \item[Escaneo de puertos (port scan)] Prueba sucesiva de puertos de un equipo para descubrir los
+        servicios que tiene abiertos.
+\end{description}
+
+% =====================================================================
+\begin{thebibliography}{9}
+\addcontentsline{toc}{section}{Referencias}
+
+\bibitem{sesion6} Universidad La Salle. (2026). \emph{Ataques de red específicos I: spoofing,
+sniffing, redirección de tráfico y ataques man-in-the-middle} [Material de clase, Semana 6].
+Curso de Ciberseguridad, Escuela Profesional de Ingeniería de Software.
+
+\bibitem{rfc826} Plummer, D. C. (1982). \emph{An Ethernet Address Resolution Protocol} (RFC 826).
+Internet Engineering Task Force. \url{https://www.rfc-editor.org/rfc/rfc826}
+
+\bibitem{scapy} Biondi, P., y Scapy community. (s.f.). \emph{Scapy documentation}.
+\url{https://scapy.readthedocs.io}
+
+\bibitem{npcap} Nmap Project. (s.f.). \emph{Npcap: Windows packet capture library \& driver}.
+\url{https://npcap.com}
+
+\bibitem{flask} Pallets Projects. (s.f.). \emph{Flask documentation}.
+\url{https://flask.palletsprojects.com}
+
+\bibitem{sqlite} SQLite Consortium. (s.f.). \emph{SQLite documentation}.
+\url{https://www.sqlite.org/docs.html}
+
+\end{thebibliography}
+
+\end{document}

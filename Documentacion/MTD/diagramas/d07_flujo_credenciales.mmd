@@ -1,0 +1,19 @@
+flowchart TD
+  A(["PacketInfo"]) --> B{"¿Tiene carga útil y<br/>puerto destino?"}
+  B -- No --> N(["Sin credenciales"])
+  B -- Sí --> C{"¿Puerto 21 (FTP)<br/>o 110 (POP3)?"}
+  C -- Sí --> D{"¿Comando?"}
+  D -- "USER x" --> E["Guardar usuario pendiente<br/>para esa conexión"]
+  E --> N
+  D -- "PASS y" --> F["Tomar el usuario pendiente<br/>y enmascarar la contraseña"]
+  F --> OK(["Credential FTP / POP3"])
+  D -- Otro --> N
+  C -- No --> G{"¿Empieza con un<br/>método HTTP?"}
+  G -- No --> N
+  G -- Sí --> H{"¿Cabecera<br/>Authorization: Basic?"}
+  H -- Sí --> I["Decodificar Base64<br/>usuario:contraseña y enmascarar"]
+  I --> OK2(["Credential HTTP Basic"])
+  H -- No --> J{"¿POST x-www-form-urlencoded<br/>con campo de contraseña?"}
+  J -- Sí --> K["Leer usuario y contraseña<br/>del formulario y enmascarar"]
+  K --> OK3(["Credential HTTP POST"])
+  J -- No --> N

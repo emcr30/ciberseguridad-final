@@ -1,0 +1,24 @@
+flowchart TD
+  A(["Paquete recibido<br/>(archivo .pcap o captura en vivo)"]) --> B["total += 1<br/>normalize(paquete) → PacketInfo"]
+  B --> C{"¿Es IPv6?"}
+  C -- Sí --> X1["Descartar: «IPv6»"]
+  C -- No --> D{"¿Tiene IP de<br/>origen o destino?"}
+  D -- No --> X2["Descartar: «sin IP»"]
+  D -- Sí --> S{"¿Es tráfico del propio panel?<br/>(loopback hacia o desde<br/>el puerto del panel)"}
+  S -- Sí --> X4["Descartar: «tráfico del<br/>propio panel NetWatch»"]
+  S -- No --> E{"¿Origen o destino dentro<br/>de una subred declarada?"}
+  E -- No --> X3["Descartar: «fuera de las<br/>redes de laboratorio»"]
+  E -- Sí --> F["Contar el protocolo"]
+  F --> G["ArpSpoofDetector.process()"]
+  G --> H["PortScanDetector.process()"]
+  H --> I["CredentialDetector.process()"]
+  I --> J{"¿Hay alertas o<br/>credenciales?"}
+  J -- Sí --> K["_raise(alerta): deduplicar 60 s<br/>y guardar con hora y detalle<br/>(credencial: contraseña enmascarada)"]
+  J -- No --> L
+  K --> L["Escribir en el .pcap de la sesión<br/>(sin carga útil si había credenciales)"]
+  L --> M["Repository: paquete, conversación<br/>e IP ↔ MAC"]
+  M --> Z(["Fin del paquete"])
+  X1 --> Z
+  X2 --> Z
+  X3 --> Z
+  X4 --> Z

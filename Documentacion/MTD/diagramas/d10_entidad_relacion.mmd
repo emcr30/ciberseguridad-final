@@ -1,0 +1,67 @@
+erDiagram
+  sessions ||--o{ packets : "contiene"
+  sessions ||--o{ conversations : "resume"
+  sessions ||--o{ ip_mac : "aprende"
+  sessions ||--o{ alerts : "genera"
+  sessions ||--o{ credentials : "detecta"
+  sessions {
+    INTEGER id PK
+    TEXT source "file o live"
+    TEXT name "archivo o interfaz"
+    REAL created_at
+    REAL ended_at
+    INTEGER total
+    INTEGER discarded
+  }
+  packets {
+    INTEGER id PK
+    INTEGER session_id FK
+    REAL ts
+    TEXT protocol
+    TEXT src_mac
+    TEXT dst_mac
+    TEXT src_ip
+    TEXT dst_ip
+    INTEGER sport
+    INTEGER dport
+    INTEGER length
+    TEXT tcp_flags
+  }
+  conversations {
+    INTEGER session_id PK,FK
+    TEXT ip_a PK
+    TEXT ip_b PK
+    INTEGER packets
+    INTEGER bytes
+    REAL first_ts
+    REAL last_ts
+  }
+  ip_mac {
+    INTEGER session_id PK,FK
+    TEXT ip PK
+    TEXT mac PK
+    REAL first_seen
+    REAL last_seen
+  }
+  alerts {
+    INTEGER id PK
+    INTEGER session_id FK
+    REAL ts
+    TEXT type
+    TEXT severity
+    TEXT detail
+    TEXT src_ip
+    TEXT dst_ip
+    TEXT src_mac
+  }
+  credentials {
+    INTEGER id PK
+    INTEGER session_id FK
+    REAL ts
+    TEXT protocol
+    TEXT src_ip
+    TEXT dst_ip
+    INTEGER dport
+    TEXT username
+    TEXT password_masked
+  }

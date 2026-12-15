@@ -1,0 +1,37 @@
+sequenceDiagram
+  autonumber
+  actor U as Usuario
+  participant JS as Panel (app.js)
+  participant API as Flask (app.py)
+  participant LS as LiveSource
+  participant NP as Scapy + Npcap
+  participant PL as Pipeline
+  participant DB as Repository / SQLite
+  U->>JS: Elige interfaz y pulsa «Iniciar captura»
+  JS->>API: POST /api/capture/start {iface}
+  API->>API: ¿Aviso aceptado? ¿Subredes? ¿Interfaz válida? ¿Privilegios?
+  API->>DB: create_session("live", iface)
+  API->>PL: Pipeline(subredes, gateway, self_port = puerto del panel)
+  API->>LS: LiveSource(iface, pipeline.handle).start()
+  LS->>NP: AsyncSniffer (hilo propio, solo escucha)
+  API-->>JS: 200 {running: true, session_id}
+  par Captura en segundo plano
+    loop Por cada paquete de la interfaz
+      NP->>LS: paquete
+      LS->>PL: handle(paquete)
+      PL->>PL: descarta IPv6, sin IP, tráfico del propio panel y fuera de las subredes
+      PL->>DB: paquetes en lotes (200 o cada 1 s), alertas
+    end
+  and Refresco del panel
+    loop Cada 2 s
+      JS->>API: GET /api/stats ...
+      API-->>JS: contadores en vivo y datos
+    end
+  end
+  U->>JS: Pulsa «Detener»
+  JS->>API: POST /api/capture/stop
+  API->>LS: stop()
+  API->>PL: finish()
+  PL->>DB: finish_session(total, descartados)
+  API-->>JS: 200 {summary}
+  JS-->>U: «Captura detenida: N paquetes, M alertas»

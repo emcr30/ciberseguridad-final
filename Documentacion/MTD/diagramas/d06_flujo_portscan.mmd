@@ -1,0 +1,17 @@
+flowchart TD
+  A(["PacketInfo"]) --> B{"¿TCP con flag SYN?"}
+  B -- No --> N(["Sin alertas"])
+  B -- Sí --> C{"¿También ACK?<br/>(respuesta SYN/ACK)"}
+  C -- Sí --> D{"¿Existe el par<br/>atacante → este equipo?"}
+  D -- No --> N
+  D -- Sí --> E["Marcar el puerto como abierto<br/>y actualizar el detalle de la alerta activa"]
+  E --> R(["Devolver alerta actualizada"])
+  C -- No --> F["Par (origen, destino):<br/>registrar puerto destino y hora"]
+  F --> G["Olvidar puertos vistos<br/>hace más de 10 s"]
+  G --> H{"¿Hay una alerta activa<br/>de menos de 60 s?"}
+  H -- Sí --> I["Añadir el puerto al detalle<br/>(sin crear otra alerta)"]
+  I --> R
+  H -- No --> J{"¿15 o más puertos<br/>distintos en la ventana?"}
+  J -- No --> N
+  J -- Sí --> K["Alerta PORT_SCAN · ALTA<br/>con rango y puertos abiertos"]
+  K --> R
